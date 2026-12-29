@@ -6,22 +6,20 @@ import datetime, difflib, json, os, queue, re, sqlite3, sys, tempfile, threading
 from collections import Counter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-import epub, ingest, sheet, timeline
+import ai, epub, ingest, quotes, sheet, tidy, timeline, trial
 
-timeline.core = sys.modules[__name__]
+for m in (ai, quotes, tidy, timeline, trial):
+    m.core = sys.modules[__name__]
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DB = ingest.DB
 ABS = os.environ.get("ABS_URL", "").rstrip("/")      # optional
 ST_USER = os.environ.get("STORYTELLER_USER", "")      # may stay empty when only one person uses Storyteller
 ABS_KEY = os.environ.get("ABS_API_KEY", "")
-OLLAMA = os.environ.get("OLLAMA_URL", "http://localhost:11434")
 LOCAL = os.environ.get("LOCAL_MODEL", "qwen3.6:35b")
-CLAUDE = {"claude-sonnet-5-6": "Claude Sonnet 5.6", "claude-opus-5-6": "Claude Opus 5.6", "claude-haiku-5-5": "Claude Haiku 5.5"}
-KEYFILE = os.path.join(os.path.dirname(DB), "anthropic.key")
 MARGIN = 3.0          # seconds held back, covers rounding between audio files
-DEFAULTS = {"engine": "local", "claude_model": "claude-sonnet-5-6", "local_model": LOCAL, "earlier_read": False}
-LOAD_WAIT = 600       # seconds a local model may take before its first word: a cold start reads 5 to 25 GB from disk
+# engine answers questions, prep prepares books: "local", "claude", "other" or "none" (ai.py)
+DEFAULTS = {"engine": "", "prep": "", "claude_model": "claude-sonnet-5-6", "local_model": "", "other_url": "", "other_model": "", "earlier_read": False, "think": False}
 NOTE_VERSION = "1"
 BIO_VERSION = "1"
 THING_VERSION = "2"
@@ -32,8 +30,6 @@ WRITER = "claude-haiku-5-5"
 EDIT_EVERY = 5
 CLASSIC = {"ceb7fb90-8195-4240-ad5f-9cd65e985aea"}      # Azarinth Healer, book 1
 
-asking = threading.Event()      # a question is waiting: background work steps aside
-ask_lock = threading.Lock()
 local = threading.local()
 
 
@@ -49,6 +45,12 @@ def settings():
     for r in db().execute("select k,v from setting"):
         if r["k"] in DEFAULTS:
             s[r["k"]] = json.loads(r["v"])
+    # never set: a local AI if there is one. Claude and other servers can cost money, so those are only used once picked
+    if not s["local_model"]:
+        have = [m["id"] for m in ai.local_models()]
+        s["local_model"] = LOCAL if LOCAL in have or not have else have[0]
+    s["engine"] = s["engine"] or ("local" if ai.local_models() else "none")
+    s["prep"] = s["prep"] or s["engine"]        # before 2026-12-29 one setting did both
     return s
 
 
@@ -569,65 +571,6 @@ def sheet_text(sh, hit):
     return "\n".join(o)
 
 
-def local_models():
-    """Chat models installed in Ollama, smallest first. Falls back to the default when Ollama is down."""
-    def get():
-        with urllib.request.urlopen(OLLAMA + "/api/tags", timeout=4) as r:
-            return [{"id": m["name"], "gb": round(m["size"] / 1e9, 1)} for m in sorted(json.load(r)["models"], key=lambda m: m["size"])
-                    if "embed" not in m["name"]]
-    try:
-        return cached("local_models", 60, get)
-    except Exception:
-        return [{"id": local_model(), "gb": 0}]
-
-
-def local_model():
-    return settings()["local_model"]
-
-
-def ollama(messages, system=None, schema=None, predict=500, stop=None):
-    body = {"model": local_model(), "stream": True, "think": False, "options": {"num_predict": predict, "temperature": 0.3},
-            "messages": ([{"role": "system", "content": system}] if system else []) + messages}
-    if schema:
-        body["format"] = schema
-    q = urllib.request.Request(OLLAMA + "/api/chat", json.dumps(body).encode(), {"Content-Type": "application/json"})
-    with urllib.request.urlopen(q, timeout=LOAD_WAIT) as r:
-        for line in r:
-            if stop and stop():
-                raise InterruptedError
-            d = json.loads(line)
-            if d.get("error"):
-                raise RuntimeError(d["error"])
-            if d.get("message", {}).get("content"):
-                yield d["message"]["content"]
-
-
-def claude(messages, system, model, effort="low", most=6000):
-    body = {"model": model, "max_tokens": most, "stream": True, **({"system": system} if system else {}), "messages": messages, "output_config": {"effort": effort}}
-    key = open(KEYFILE).read().strip()
-    q = urllib.request.Request("https://api.anthropic.com/v1/messages", json.dumps(body).encode(),
-                               {"Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01"})
-    try:
-        r = urllib.request.urlopen(q, timeout=240)
-    except urllib.error.HTTPError as e:
-        try:
-            msg = json.load(e)["error"]["message"]
-        except Exception:
-            msg = f"HTTP {e.code}"
-        raise RuntimeError("Claude: " + msg)
-    with r:
-        for line in r:
-            if not line.startswith(b"data:"):
-                continue
-            d = json.loads(line[5:])
-            if d["type"] == "content_block_delta" and d["delta"]["type"] == "text_delta":
-                yield d["delta"]["text"]
-            elif d["type"] == "message_delta" and d["delta"].get("stop_reason") == "refusal":
-                yield "\n\nClaude declined to answer this one."
-            elif d["type"] == "error":
-                raise RuntimeError("Claude: " + d["error"].get("message", "error"))
-
-
 # ---------------------------------------------------------------- background notes
 
 NOTE_SCHEMA = {"type": "object", "required": ["summary", "characters"], "properties": {
@@ -645,24 +588,46 @@ NOTE_PROMPT_2 = NOTE_PROMPT.replace("no guessing.", "no guessing. Leave out mons
 prep = {"state": "idle", "what": ""}
 
 
-failed = set()     # chapters Claude couldn't do since the last restart: the local AI takes them
+failed = set()     # chapters that didn't work out since the last restart
 
 
-def notes_by():
-    s = settings()
-    return s["claude_model"] if s["engine"] == "claude" and os.path.exists(KEYFILE) else local_model()
+def writers(a, book):
+    """Claude models to try for one chapter, best value first. The picked model steps in if the cheap one keeps sending broken replies."""
+    return [a.model] if not a.claude or book in CLASSIC or a.model == WRITER else [WRITER, WRITER, a.model]
 
 
-def writers(book):
-    """Models to try for one chapter's notes, best value first. The picked model steps in if the cheap one keeps sending broken replies."""
-    m = notes_by()
-    return [m] if m not in CLAUDE or book in CLASSIC or m == WRITER else [WRITER, WRITER, m]
+tries = Counter()
+
+
+def work(a, what, schema, predict, text, claude=None, alone=False):
+    """One chapter's job as JSON, and the model that did it. Claude first if it's picked (claude: its own way of asking), else or after that the
+    AI that takes a schema (not with alone: then {}). A job that keeps getting broken replies is given up as {} after three tries, so it can't hold up the rest or cost money for ever."""
+    if a.claude:
+        try:
+            return claude()
+        except Exception as e:
+            print("claude", what, repr(e)[:200], flush=True)
+            if not ai.spare(a) and isinstance(e, ai.Down):
+                raise
+            if alone:
+                return {}, a.model
+    b = ai.spare(a)
+    try:
+        if not b:
+            raise ValueError("no usable reply")
+        return b.json(text, schema, predict, ai.waiting), b.model
+    except (ValueError, KeyError, TypeError) as e:
+        tries[what] += 1
+        if tries[what] < 3:
+            raise
+        print("gave up:", what, repr(e)[:200], flush=True)
+        return {}, a.model
 
 
 def ask_json(text, models, effort="low", most=6000):
     for i, m in enumerate(models):
         try:
-            out = "".join(claude([{"role": "user", "content": text}], None, m, effort, most))
+            out = "".join(ai.claude(m, [{"role": "user", "content": text}], predict=most, effort=effort))
             return json.loads(out[out.index("{"):out.rindex("}") + 1]), m
         except Exception as e:
             print("claude", m, repr(e)[:200], flush=True)
@@ -681,8 +646,8 @@ def tuned(prompt, *changes):
     return prompt
 
 
-def claude_note(c, txt):
-    w = writers(c["book"])
+def claude_note(a, c, txt):
+    w = writers(a, c["book"])
     n, by = ask_json((NOTE_PROMPT if len(w) == 1 else NOTE_PROMPT_2).format(series=c["series"], title=c["title"]) + txt +
                      '\n\nReply with only a JSON object: {"summary": string, "characters": [{"name": string, "who": string, "did": string}]}', w)
     return {"summary": str(n["summary"]), "characters": [{k: str(x.get(k, "")) for k in ("name", "who", "did")} for x in n["characters"] if x.get("name")]}, by
@@ -702,25 +667,28 @@ def prep_book(p):
 
 def next_chapter():
     """Local AI: heard chapters any time, chapters ahead only at night.
-    Claude (costs credit): heard chapters, then the rest of the current book (the next
-    one once it's finished), replacing local notes. View.notes() hides a note until its chapter is finished."""
-    paid = notes_by() in CLAUDE
+    Claude and other servers (can cost money): heard chapters, then the rest of the current book (the next
+    one once it's finished). Claude also replaces local notes. View.notes() hides a note until its chapter is finished."""
+    a = ai.for_books()
+    if not a:
+        return None
+    paid = a.claude
     h = datetime.datetime.now()
     mins = h.hour * 60 + h.minute
-    if not paid and 6 * 60 + 40 <= mins < 8 * 60 + 40:      # the morning briefing owns the GPU
+    if a.local and 6 * 60 + 40 <= mins < 8 * 60 + 40:      # the morning briefing owns the GPU
         return None
     p, warn = progress()
     todo = db().execute("""select c.*, b.pos, b.series, b.title btitle from chapter c join book b on b.id=c.book
         left join note n on n.book=c.book and n.chap=c.idx and n.stamp=substr(b.stamp,instr(b.stamp,':')+1)||':""" + NOTE_VERSION + """'
         where n.book is null or (? and n.model not like 'claude%') order by b.series, b.pos, c.idx""", (paid,)).fetchall()
-    todo = [c for c in todo if not paid or (c["book"], c["idx"]) not in failed]
+    todo = [c for c in todo if (c["book"], c["idx"]) not in failed]
     bs = {b["id"]: b for b in books()}
     now = [c for c in todo if c["t1"] <= heard(bs[c["book"]], p)]
     cur = (prep_book(p) or {}).get("id")
     if now:
         mine = [c for c in now if c["book"] == cur]
         return mine[-1] if mine else now[-1]
-    if paid:
+    if not a.local:
         return next((c for c in todo if c["book"] == cur), None)
     return todo[0] if todo and mins < 6 * 60 else None
 
@@ -761,8 +729,9 @@ BIO_PROMPT_2 = tuned(BIO_PROMPT,
 
 
 def next_bio(done="biodone", version=BIO_VERSION):
-    """The first chapter, in story order, whose people haven't been worked into the profiles."""
+    """The first chapter, in story order, whose people haven't been worked into the profiles, and what checks them if that's the next step."""
     p, _ = progress()
+    a = ai.for_books()
     bs = {b["id"]: b for b in books()}
     cur = prep_book(p)
     if not cur:
@@ -771,16 +740,16 @@ def next_bio(done="biodone", version=BIO_VERSION):
         if b["id"] != cur["id"] and heard(b, p, settings()["earlier_read"]) < b["duration"]:
             continue
         b = {**b, "last": db().execute("select max(idx) from chapter where book=?", (b["id"],)).fetchone()[0]}
-        for c in db().execute(f"""select c.*, n.json, n.stamp nstamp, d.stamp dstamp from chapter c left join note n on n.book=c.book and n.chap=c.idx
+        for c in db().execute(f"""select c.*, n.json, n.stamp nstamp, d.stamp dstamp{", d.ai by_" if done == "biodone" else ""} from chapter c left join note n on n.book=c.book and n.chap=c.idx
                 left join {done} d on d.book=c.book and d.chap=c.idx where c.book=? order by c.idx""", (b["id"],)):
             if not c["nstamp"]:
                 return None
             if c["dstamp"] != f"{version}:{c['nstamp']}":
                 return b, c, None
-            if done == "biodone" and len(writers(b["id"])) > 1 and (c["idx"] % EDIT_EVERY == EDIT_EVERY - 1 or c["idx"] == b["last"]) and ("edit", b["id"], c["idx"]) not in failed:
+            if done == "biodone" and (len(writers(a, b["id"])) > 1 or tidy.wanted(a, c["by_"])) and (c["idx"] % EDIT_EVERY == EDIT_EVERY - 1 or c["idx"] == b["last"]) and ("edit", b["id"], c["idx"]) not in failed:
                 e = db().execute("select stamp from editdone where book=? and chap=?", (b["id"], c["idx"])).fetchone()
                 if not e or e["stamp"] != f"{EDIT_VERSION}:{c['dstamp']}":
-                    return b, c, "edit"
+                    return b, c, tidy.write if tidy.wanted(a, c["by_"]) else write_edit
     return None
 
 
@@ -817,6 +786,13 @@ Text of the last chapters:
 Reply with only a JSON object: {{"people": [{{"id": number, "same": [number], "drop": boolean, "name": string, "who": string, "bio": string}}]}}"""
 
 
+def save_edits(b, c, rows):
+    with db() as d:
+        d.execute("delete from edit where book=? and chap=?", (b["id"], c["idx"]))
+        d.executemany("insert or replace into edit values(?,?,?,?)", [(b["id"], c["idx"], k, json.dumps(x, ensure_ascii=False)) for k, x in rows])
+        d.execute("insert or replace into editdone values(?,?,?)", (b["id"], c["idx"], f"{EDIT_VERSION}:{c['dstamp']}"))
+
+
 def write_edit(b, c):
     t, first = time.time(), c["idx"] - c["idx"] % EDIT_EVERY
     al = profiles(b, c["idx"])
@@ -827,7 +803,7 @@ def write_edit(b, c):
         out, by = ask_json(EDIT_PROMPT.format(series=b["series"], hero=sheet.HERO.get(b["series"], ("the main character",))[0],
             entries="\n".join(line(i, k) + f" | {al[k]['bio']}" for i, k in enumerate(mine)),
             others="\n".join(line(i, k) for i, k in enumerate(keys) if i >= len(mine)) or "(nobody)",
-            text="\n\n".join(chapter_text(b["id"], i) for i in range(first, c["idx"] + 1))), [notes_by()] * 2, most=12000)
+            text="\n\n".join(chapter_text(b["id"], i) for i in range(first, c["idx"] + 1))), [ai.for_books().model] * 2, most=12000)
         ok = lambda i: isinstance(i, int) and 0 <= i < len(keys)
         gone = set()
         for x in out["people"]:
@@ -842,15 +818,12 @@ def write_edit(b, c):
                 same = [keys[i] for i in x.get("same") or [] if ok(i) and keys[i] != k and keys[i] not in gone]
                 gone.update([k, *same])
                 rows.append((k, {"name": x["name"], "who": x["who"], "bio": x["bio"], "same": same}))
-    with db() as d:
-        d.execute("delete from edit where book=? and chap=?", (b["id"], c["idx"]))
-        d.executemany("insert or replace into edit values(?,?,?,?)", [(b["id"], c["idx"], k, json.dumps(x, ensure_ascii=False)) for k, x in rows])
-        d.execute("insert or replace into editdone values(?,?,?)", (b["id"], c["idx"], f"{EDIT_VERSION}:{c['dstamp']}"))
+    save_edits(b, c, rows)
     print(f"edit book {b['pos']:g} ch {c['idx']} {len(rows)} of {len(mine)} changed, {sum('drop' in x for _, x in rows)} dropped, {sum(len(x.get('same', [])) for _, x in rows)} merged {time.time()-t:.0f}s", flush=True)
 
 
 def write_bio(b, c):
-    t, note = time.time(), json.loads(c["json"])
+    t, note, by = time.time(), json.loads(c["json"]), None
     chars, rows = note.get("characters", []), []
     if chars:
         old = profiles(b, c["idx"] - 1)
@@ -858,18 +831,12 @@ def write_bio(b, c):
         words = {w for x in chars for w in x["name"].lower().split()}
         known = "\n".join(f"{i}. {o['name']}" + (f" (also {', '.join(a for a in o['aka'] if a != o['name'])})" if len(o["aka"]) > 1 else "") + f": {o['who']}" +
                           (f" | {o['bio']}" if words & {w for a in o["aka"] for w in a.lower().split()} else "") for i, o in enumerate(old.values())) or "(nobody yet)"
-        w = writers(b["id"])
-        ask = [{"role": "user", "content": (BIO_PROMPT if len(w) == 1 else BIO_PROMPT_2).format(text=chapter_text(b["id"], c["idx"]) if len(w) > 1 else "", series=b["series"], title=c["title"], hero=sheet.HERO.get(b["series"], ("the main character",))[0], known=known, summary=note["summary"],
-                                                            chars="\n".join(f"- {x['name']}: {x['who']} {x['did']}" for x in chars))}]
-        by, out = notes_by(), None
-        if by in CLAUDE:
-            try:
-                out = ask_json(ask[0]["content"], w, "low" if len(w) == 1 else "medium", 8000)[0]["people"]
-            except Exception as e:
-                print("claude bio:", repr(e), flush=True)
-                by = local_model()
-        if out is None:
-            out = json.loads("".join(ollama(ask, schema=BIO_SCHEMA, predict=3500, stop=asking.is_set)))["people"]
+        a = ai.for_books()
+        w = writers(a, b["id"])
+        ask = (BIO_PROMPT if len(w) == 1 else BIO_PROMPT_2).format(text=chapter_text(b["id"], c["idx"]) if len(w) > 1 else "", series=b["series"], title=c["title"], hero=sheet.HERO.get(b["series"], ("the main character",))[0], known=known, summary=note["summary"],
+                                                            chars="\n".join(f"- {x['name']}: {x['who']} {x['did']}" for x in chars))
+        out, by = work(a, f"people {b['id']} {c['idx']}", BIO_SCHEMA, 3500, ask, lambda: ask_json(ask, w, "low" if len(w) == 1 else "medium", 8000))
+        out = out.get("people", [])
         did, used = {x["name"]: x["did"] for x in chars}, {}
         for x in out:
             src = [n for n in x.get("from") or [] if n in did]
@@ -890,7 +857,7 @@ def write_bio(b, c):
     with db() as d:
         d.execute("delete from bio where book=? and chap=?", (b["id"], c["idx"]))
         d.executemany("insert into bio values(?,?,?,?)", rows)
-        d.execute("insert or replace into biodone values(?,?,?)", (b["id"], c["idx"], f"{BIO_VERSION}:{c['nstamp']}"))
+        d.execute("insert or replace into biodone(book,chap,stamp,ai) values(?,?,?,?)", (b["id"], c["idx"], f"{BIO_VERSION}:{c['nstamp']}", by or ai.for_books().model))
     print(f"people book {b['pos']:g} ch {c['idx']} {len(rows)} of {len(chars)} {time.time()-t:.0f}s", flush=True)
 
 
@@ -937,15 +904,10 @@ def write_things(b, c):
         keys = list(old)
         known = "\n".join(f"{i}. {o['name']}: {o['who']}" + (f" | {o['bio']}" if any(n.lower() in low for n in o["aka"]) else "") for i, o in enumerate(old.values())) or "(nothing yet)"
         ppl = ", ".join(x["name"] for x in json.loads(c["json"]).get("characters", []))
-        ask = [{"role": "user", "content": (THING_PROMPT if len(writers(b["id"])) == 1 else THING_PROMPT_2).format(series=b["series"], title=c["title"], known=known, people=ppl or "(none)", text=" ".join(txt.split(" ")[:14000]))}]
-        by, out = notes_by(), None
-        if by in CLAUDE:
-            try:
-                out = ask_json(ask[0]["content"], writers(b["id"]))[0]["things"]
-            except Exception as e:
-                print("claude things:", repr(e), flush=True)
-        if out is None:
-            out = json.loads("".join(ollama(ask, schema=THING_SCHEMA, predict=3000, stop=asking.is_set)))["things"]
+        a = ai.for_books()
+        w = writers(a, b["id"])
+        ask = (THING_PROMPT if len(w) == 1 else THING_PROMPT_2).format(series=b["series"], title=c["title"], known=known, people=ppl or "(none)", text=" ".join(txt.split(" ")[:14000]))
+        out = work(a, f"things {b['id']} {c['idx']}", THING_SCHEMA, 3000, ask, lambda: ask_json(ask, w))[0].get("things", [])
         used = {}
         for x in out:
             i = x.get("id")
@@ -972,15 +934,17 @@ def worker():
                 ingest.run(log=lambda m: print(m, flush=True))
                 last_scan = time.time()
                 _cache.pop("items", None)
-            c = None if asking.is_set() else next_chapter()
-            if not c and not asking.is_set():
+            c = None if ai.waiting() else next_chapter()
+            if not c and ai.for_books() and not ai.waiting():
                 n = datetime.datetime.now()
-                free = notes_by() in CLAUDE or not 400 <= n.hour * 60 + n.minute < 520
+                free = not ai.for_books().local or not 400 <= n.hour * 60 + n.minute < 520
                 x = next_bio() if free else None
                 if x and x[2]:
                     prep.update(state="working", what=f"checking people, book {x[0]['pos']:g}, chapter {x[1]['idx'] + 1}")
                     try:
-                        write_edit(*x[:2])
+                        x[2](*x[:2])
+                    except InterruptedError:
+                        raise
                     except Exception as e:      # carry on with the unedited entries, try again after a restart
                         print("edit:", repr(e)[:200], flush=True)
                         failed.add(("edit", x[0]["id"], x[1]["idx"]))
@@ -1014,24 +978,18 @@ def worker():
             txt = ingest.join([(r["para"], r["text"]) for r in rows], 0, 1)
             words = txt.split(" ")
             t = time.time()
-            by, note = notes_by(), None
-            if by in CLAUDE and len(words) >= 60:
-                try:
-                    note, by = claude_note(c, txt)
-                except Exception as e:
-                    print("claude note:", repr(e), flush=True)
-                    failed.add((c["book"], c["idx"]))
-                    if db().execute("select 1 from note where book=? and chap=?", (c["book"], c["idx"])).fetchone():
-                        continue    # keep the local note that's already there
-                    by = local_model()
-            if note:
-                pass
-            elif len(words) < 60:
+            a = ai.for_books()
+            if not a:
+                continue
+            by = a.model
+            if len(words) < 60:
                 note = {"summary": txt, "characters": []}
             else:
-                out = "".join(ollama([{"role": "user", "content": NOTE_PROMPT.format(series=c["series"], title=c["title"]) + " ".join(words[:14000])}],
-                                     schema=NOTE_SCHEMA, predict=1600, stop=asking.is_set))
-                note = json.loads(out)
+                note, by = work(a, f"note {c['book']} {c['idx']}", NOTE_SCHEMA, 1600, NOTE_PROMPT.format(series=c["series"], title=c["title"]) + " ".join(words[:14000]), lambda: claude_note(a, c, txt),
+                                alone=bool(db().execute("select 1 from note where book=? and chap=?", (c["book"], c["idx"])).fetchone()))
+            if not note:        # given up; if there was a note already, that one stays
+                failed.add((c["book"], c["idx"]))
+                continue
             low = txt.lower()
             note["characters"] = [x for x in note["characters"] if x["name"].lower() in low]
             stamp = db().execute("select stamp from book where id=?", (c["book"],)).fetchone()[0].split(":", 1)[1]
@@ -1047,6 +1005,12 @@ def worker():
 
 
 # ---------------------------------------------------------------- web
+
+def choices():
+    """What the Settings page needs."""
+    return {"settings": {**settings(), "has_key": bool(ai.key("claude")), "other_key": bool(ai.key("other"))}, "claude": ai.CLAUDE, "local": ai.local_models(),
+            "other": ai.other_models(), "ready": [e for e in ai.ENGINES if ai.ready(e)], "ollama": ai.OLLAMA, "trials": trial.results()}
+
 
 class H(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
@@ -1078,12 +1042,14 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, open(os.path.join(HERE, "icon.svg"), "rb").read(), "image/svg+xml")
             if re.fullmatch(r"/faces/[a-z]+-([abc]-(klein|qwen)|\d\d)(-s)?\.webp", u.path) and os.path.exists(HERE + u.path):
                 return self.send(200, open(HERE + u.path, "rb").read(), "image/webp")
+            if u.path == "/api/trial":
+                return self.send(200, trial.state())
             if u.path == "/healthz":
                 return self.send(200, {"ok": True, "books": db().execute("select count(*) from book").fetchone()[0]})
             if not u.path.startswith("/api/"):
                 return self.send(404, {"error": "not found"})
             if u.path == "/api/state" and not books():
-                return self.send(200, {"book": None, "books": [], "chapters": [], "sources": sources(), "prep": {**prep, "done": 0, "total": 0}, "settings": {**settings(), "has_key": os.path.exists(KEYFILE)}, "claude": CLAUDE, "local": local_models()})
+                return self.send(200, {"book": None, "books": [], "chapters": [], "sources": sources(), "prep": {**prep, "done": 0, "total": 0}, **choices()})
             v = View(a.get("book"), a.get("t"))
             if u.path == "/api/place":
                 return self.send(200, place(v))
@@ -1095,7 +1061,7 @@ class H(BaseHTTPRequestHandler):
                         done += bool(db().execute("select 1 from note where book=? and chap=?", (ch["book"], ch["c"])).fetchone())
                 return self.send(200, {"book": v.book, "books": books(), "cut": v.cut, "live": {"book": v.live["id"], "t": v.live_t}, "manual": v.manual, "chap": v.chap,
                                        "chapters": v.chapters(), "warning": v.warning, "sources": sources(), "sheet": v.book["series"] in sheet.HERO,
-                                       "prep": {**prep, "done": done, "total": tot}, "settings": {**settings(), "has_key": os.path.exists(KEYFILE)}, "claude": CLAUDE, "local": local_models()})
+                                       "prep": {**prep, "done": done, "total": tot}, **choices()})
             if u.path == "/api/sheet":
                 return self.send(200, get_sheet(v) if v.book["series"] in sheet.HERO else {})
             if u.path == "/api/people":
@@ -1130,16 +1096,9 @@ class H(BaseHTTPRequestHandler):
                 return self.send(400, {"error": "bad request"})
             d = json.loads(self.rfile.read(n) or b"{}")
             if self.path == "/api/settings":
-                with db() as c:
-                    for k in DEFAULTS:
-                        if k in d and type(d[k]) is type(DEFAULTS[k]) and (k != "engine" or d[k] in ("local", "claude")) and (k != "claude_model" or d[k] in CLAUDE) \
-                                and (k != "local_model" or d[k] in [m["id"] for m in local_models()]):
-                            c.execute("insert or replace into setting values(?,?)", (k, json.dumps(d[k])))
-                if isinstance(d.get("key"), str) and d["key"].strip():
-                    fd = os.open(KEYFILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-                    with os.fdopen(fd, "w") as f:
-                        f.write(d["key"].strip())
-                return self.send(200, {**settings(), "has_key": os.path.exists(KEYFILE)})
+                return self.save(d)
+            if self.path == "/api/trial":
+                return self.send(200, trial.start(d.get("engine")))
             if self.path == "/api/place":
                 b = next((b for b in books() if b["id"] == d.get("book") and b["source"] == "epub"), None)
                 if not b or type(d.get("done")) is not int:
@@ -1151,7 +1110,7 @@ class H(BaseHTTPRequestHandler):
             if self.path == "/api/remove":
                 return self.send(200, {"ok": True}) if ingest.remove_epub(str(d.get("book"))) else self.send(400, {"error": "Only books you added yourself can be removed."})
             if self.path == "/api/warm":
-                threading.Thread(target=warm, daemon=True).start()
+                threading.Thread(target=ai.warm, daemon=True).start()
                 return self.send(200, {"ok": True})
             if self.path == "/api/ask":
                 return self.ask(d)
@@ -1189,9 +1148,31 @@ class H(BaseHTTPRequestHandler):
                 print("epub:", repr(e)[:200], flush=True)
                 return self.send(400, {"error": "This EPUB couldn't be read."})
 
+    def save(self, d):
+        """Settings, all or some. Nothing is saved if one of them is wrong."""
+        new = {k: d[k] for k in DEFAULTS if k in d and type(d[k]) is type(DEFAULTS[k])}
+        ok = {"engine": ai.ENGINES, "prep": ai.ENGINES, "claude_model": ai.CLAUDE, "local_model": [m["id"] for m in ai.local_models()]}
+        if any(k in new and new[k] not in l for k, l in ok.items()):
+            return self.send(400, {"error": "That choice isn't available right now."})
+        try:
+            if "other_url" in new:
+                new["other_url"] = ai.clean_url(new["other_url"][:500])
+        except ValueError as e:
+            return self.send(400, {"error": str(e)})
+        keys = {e: d[k].strip() for e, k in (("claude", "key"), ("other", "other_key")) if isinstance(d.get(k), str) and d[k].strip()}
+        if any(not re.fullmatch(r"[!-~]{1,500}", k) for k in keys.values()):
+            return self.send(400, {"error": "That key has characters in it that a key can't have."})
+        if new.get("other_url", settings()["other_url"]) != settings()["other_url"]:
+            keys.setdefault("other", "")        # a saved key only ever goes to the server it was entered for
+        for e, k in keys.items():
+            ai.save_key(e, k)
+        with db() as c:
+            c.executemany("insert or replace into setting values(?,?)", [(k, json.dumps(x)) for k, x in new.items()])
+        self.send(200, choices())
+
     def ask(self, d):
         v = View(d.get("book"), d.get("t"))
-        engine = d.get("engine") if d.get("engine") in ("local", "claude") else settings()["engine"]
+        a = ai.for_questions(d.get("engine"))
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.send_header("Cache-Control", "no-store")
@@ -1205,21 +1186,23 @@ class H(BaseHTTPRequestHandler):
             self.wfile.flush()
         try:
             hist = [h for h in d.get("history", []) if isinstance(h, dict) and h.get("q") and h.get("a")]
-            system, msgs, src, fixed = build(v, str(d.get("q", ""))[:1000], d.get("mode"), hist, engine == "claude")
-            out({"sources": src, "fixed": fixed, "engine": engine, "model": settings()["claude_model"] if engine == "claude" else local_model()})
-            if engine == "claude":
-                if not os.path.exists(KEYFILE):
-                    raise RuntimeError("Add your Claude API key in Settings first.")
-                for t in claude(msgs, system, settings()["claude_model"]):
-                    out({"t": t})
-            else:
-                asking.set()
-                with ask_lock:
-                    try:
-                        for t in patient(ollama(msgs, system)):
-                            out({"t": t} if t else {"wait": True})
-                    finally:
-                        asking.clear()
+            q, mode = str(d.get("q", ""))[:1000], d.get("mode")
+            if not a:
+                words, fixed = terms(v, q)
+                src, found = quotes.search(v, q, words)
+                out({"sources": src, "fixed": fixed, "engine": "none", "model": ""})
+                return out({"lines": found, "done": True})
+            system, msgs, src, fixed = build(v, q, mode, hist, a.claude)
+            out({"sources": src, "fixed": fixed, "engine": a.engine, "model": a.model})
+            if a.claude and not ai.key("claude"):
+                raise RuntimeError("Add your Claude API key in Settings first.")
+            said = ""
+            with ai.first(a):
+                for t in patient(a.say(msgs, system, think=d.get("think") is True or settings()["think"])):
+                    said += t or ""
+                    out({"t": t} if t else {"wait": True})
+            if not mode:
+                out({"lines": quotes.behind(v, q, said, src)})
             out({"done": True})
         except (BrokenPipeError, ConnectionResetError):
             pass
@@ -1251,15 +1234,6 @@ def patient(words, every=10):
         if k == "end":
             return
         yield x
-
-
-def warm():
-    """Load the local model when the page opens, so the first answer isn't slow."""
-    try:
-        q = urllib.request.Request(OLLAMA + "/api/generate", json.dumps({"model": local_model()}).encode(), {"Content-Type": "application/json"})
-        urllib.request.urlopen(q, timeout=LOAD_WAIT).read()
-    except Exception as e:
-        print("warm:", repr(e), flush=True)
 
 
 if __name__ == "__main__":

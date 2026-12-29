@@ -6,7 +6,9 @@ Working name, early days, no release yet.
 
 - **Any EPUB** (no copy protection): add it on the page and pick the last chapter you finished. Only finished chapters are used.
 - **Audiobooks**, optional: with [Storyteller](https://storyteller-platform.gitlab.io/storyteller/) readalouds and/or [Audiobookshelf](https://www.audiobookshelf.org/), your place is followed to the sentence.
-- **AI**: local through Ollama, or Claude with your own key.
+- **AI**, your choice, set on the page: local through [Ollama](https://ollama.com), Claude with your own key, or any server with an OpenAI-style address (LM Studio, llama.cpp, most cloud services). Answering questions and preparing books are separate choices.
+- **No AI** works too: search finds the book's own lines, up to your place.
+- **The book's own lines** are shown under each answer, picked without AI, so a wrong answer is easy to spot.
 - **Character sheet** for LitRPG: needs rules per series. So far there is one series.
 
 Python standard library only. Copy `compose.example.yml` to `compose.yml`, make a `data` folder that user 1000 can write to, and start it. There is no login yet, so don't put it on the internet.
@@ -15,8 +17,13 @@ Python standard library only. Copy `compose.example.yml` to `compose.yml`, make 
 
 Every sentence has a time from which it may be seen, and every query cuts at your place (`View` in `app/server.py`). With audio that is when the sentence has been heard. Without audio it is the end of its chapter on an estimated clock (`app/epub.py`). `tests/spoil_plain.py` walks through a book and checks everything the page shows and everything an AI is sent.
 
+## Which AI
+
+"Test this AI" in Settings tries a model on a small made-up story: are the answers right, does it admit what the story doesn't say, can it prepare a book, and how long would yours take. A local model needs room for about 32,000 tokens at once (`LOCAL_CONTEXT`).
+
+Books are prepared in the background: a summary, people, places and things for each chapter, and an index that helps questions find the right lines. Paid services do the whole current book right away; a local model does finished chapters first and the rest at night.
+
 ## Before the first release candidate
 
 - Character sheets for more than one series
-- Other AI servers, and separate choices for preparation and questions
 - A login

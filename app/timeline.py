@@ -37,13 +37,13 @@ SCHEMA = _o({"moments": _l(_o({"to": I, "kind": {"type": "string", "enum": KINDS
 
 def ask(text, model):
     """The marks for one chapter, and what they cost in US cents."""
-    if model in core.CLAUDE:
+    if model in core.ai.CLAUDE:
         body = {"model": model, "max_tokens": 16000, "messages": [{"role": "user", "content": text}],
                 "output_config": {"effort": "low", "format": {"type": "json_schema", "schema": SCHEMA}}}
         for wait in (3, 20, None):
             try:
                 q = urllib.request.Request("https://api.anthropic.com/v1/messages", json.dumps(body).encode(),
-                                           {"Content-Type": "application/json", "x-api-key": open(core.KEYFILE).read().strip(), "anthropic-version": "2023-06-01"})
+                                           {"Content-Type": "application/json", "x-api-key": core.ai.key("claude"), "anthropic-version": "2023-06-01"})
                 with urllib.request.urlopen(q, timeout=240) as r:
                     r = json.load(r)
                 return json.loads("".join(x.get("text", "") for x in r["content"]))["moments"], (r["usage"]["input_tokens"] * .1 + r["usage"]["output_tokens"] * .5) / 1e4
@@ -53,7 +53,10 @@ def ask(text, model):
                 print("timeline, trying again:", repr(e)[:200], flush=True)
                 time.sleep(wait)
     # streamed, so it can step aside the moment the listener asks something
-    return json.loads("".join(core.ollama([{"role": "user", "content": text}], schema=SCHEMA, predict=7000, stop=core.asking.is_set)))["moments"], 0
+    a = core.ai.spare(core.ai.for_books() or core.ai.get("local"))
+    if not a:
+        raise RuntimeError("no local AI to make the index with")
+    return a.json(text, SCHEMA, 7000, core.ai.waiting)["moments"], 0
 
 
 def mark(b, c, model):
@@ -66,6 +69,12 @@ def mark(b, c, model):
         where k.series=? and (k.pos<? or (k.pos=? and n.chap<?)) order by k.pos desc, n.chap desc limit 3""", (b["series"], b["pos"], b["pos"], c["idx"])).fetchall()
     hero = core.sheet.HERO.get(b["series"])
     known = "\n".join(([f"The main character is {hero[0]}."] if hero else []) + [f"{r['title']}: {json.loads(r['json'])['summary']}" for r in reversed(notes)]) or "(nothing)"
+    return pieces(rows, known, model)
+
+
+def pieces(rows, known, model, ask=None):
+    """Cuts sentences (idx, para, text) into labeled pieces: (s0, s1, kind, people, find), and the cost."""
+    ask = ask or globals()["ask"]
     said = known + " " + " ".join(r["text"] for r in rows)
     out, a, cost = [], 0, 0
     while len(rows) - a > (8 if a else 0):      # a small model may stop halfway: it then goes on from there, with a few lines before it to see who is talking
@@ -115,7 +124,8 @@ def write(b, c, model=None):
         if r and r["stamp"] == VERSION:
             return
         t = time.time()
-        model = model or (core.WRITER if core.notes_by() in core.CLAUDE else core.local_model())
+        a = core.ai.for_books()
+        model = model or (core.WRITER if a.claude else a.model)
         got, cost = mark(b, c, model)
         with core.db() as d:
             d.execute("delete from moment where book=? and chap=?", (b["id"], c["idx"]))

@@ -11,7 +11,8 @@ services:
       - TZ=America/New_York
       - PYTHONUNBUFFERED=1
       - PYTHONDONTWRITEBYTECODE=1
-      - OLLAMA_URL=http://192.0.2.10:11434     # the machine Ollama runs on
+      - OLLAMA_URL=http://192.0.2.10:11434     # the machine Ollama runs on; leave out without Ollama
+      # - LOCAL_CONTEXT=32768      # tokens a local model may read at once
       # Optional, for audiobooks. Leave out what you don't have.
       # - ABS_URL=http://audiobookshelf:13378
       # - ABS_API_KEY=

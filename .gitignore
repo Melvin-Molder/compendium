@@ -9,6 +9,10 @@
 !/app/server.py
 !/app/ingest.py
 !/app/epub.py
+!/app/ai.py
+!/app/quotes.py
+!/app/tidy.py
+!/app/trial.py
 !/app/timeline.py
 !/app/gemini.py
 !/app/sheet.py

@@ -297,6 +297,8 @@ def opened():
     c.executescript(SCHEMA)
     if "source" not in [r[1] for r in c.execute("pragma table_info(book)")]:
         c.execute("alter table book add column source text not null default 'storyteller'")
+    if "ai" not in [r[1] for r in c.execute("pragma table_info(biodone)")]:
+        c.execute("alter table biodone add column ai text")        # which model wrote a chapter's people; empty for those from before this was kept
     return c
 
 

@@ -52,5 +52,9 @@ for k in places:
         for big in (True, False):
             system, msgs, src, _ = s.build(v, q, mode, [], big)
             look(mode or q, system + "\n" + "\n".join(m["content"] for m in msgs) + json.dumps(src, ensure_ascii=False), k, q)
+    for q in QS:        # the book's own lines: found without an AI, and under an answer that knows too much
+        look(q + " searched", json.dumps(s.quotes.search(v, q, s.terms(v, q)[0]), ensure_ascii=False), k, q)
+        ahead = " ".join(r["text"] for r in d.execute("select text from sent where book=? and chap=? order by idx limit 12", (bid, min(k, n - 1))))
+        look(q + " backed", json.dumps(s.quotes.behind(v, q, ahead, s.build(v, q, None, [], True)[2]), ensure_ascii=False), k, q)
 print(f"places {len(places)}, chapters {n}, texts checked {seen}, story entries shown {shown}, notes {len(notes)}, entries {len(made)}, moments {d.execute('select count(*) from moment where book=?', (bid,)).fetchone()[0]}; from unfinished chapters: {bad}")
 sys.exit(bool(bad))

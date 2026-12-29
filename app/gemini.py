@@ -115,18 +115,16 @@ def ask(v, q, mode=None):
     if not busy.acquire(timeout=20):
         return "Compendium is still busy with other questions. Try again in a moment."
     try:
-        s = core.settings()
-        cloud = s["engine"] == "claude" and os.path.exists(core.KEYFILE)
-        system, msgs, _, _ = core.build(v, q[:1000], mode, [], cloud)
+        a = core.ai.for_questions()
+        if not a:       # the assistant reads the lines itself
+            if mode:
+                return "\n\n".join(f"{c['title']}: {n['summary']}" for c, n in v.notes()[-3:]) or "There is no AI set up to retell it, and no summaries were made."
+            src, found = core.quotes.search(v, q, core.terms(v, q)[0])
+            return "Lines from the book that may answer it:\n" + "\n".join(f"- {x['text']}" for x in found) if found else "Nothing about that in the part they have read."
+        system, msgs, _, _ = core.build(v, q[:1000], mode, [], a.claude)
         system += "\n- Your answer is read aloud, so leave out the numbers in brackets, lists and formatting" + ("." if mode else ", and keep it to 1 to 4 short sentences.")
-        if cloud:
-            return spoken("".join(core.claude(msgs, system, s["claude_model"])))
-        core.asking.set()
-        with core.ask_lock:
-            try:
-                return spoken("".join(core.ollama(msgs, system)))
-            finally:
-                core.asking.clear()
+        with core.ai.first(a):
+            return spoken("".join(a.say(msgs, system)))
     finally:
         busy.release()
 

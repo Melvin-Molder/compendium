@@ -51,6 +51,9 @@ body{overflow-x:clip}
 .bar select{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:0 8px}
 .go{background:var(--c1);color:#0c1318;font-weight:600;border-radius:10px;padding:0 18px;min-height:46px}
 .go:disabled{opacity:.5}
+.lines{margin-top:12px;border-left:2px solid var(--line);padding-left:14px;max-width:65ch}.lines h4{margin:0 0 4px;font-size:.875rem;color:var(--dim);font-weight:600}
+.ln{display:block;text-align:left;width:100%;padding:6px 0;font:1rem/1.5 var(--book)}.ln span{display:block;font:.8125rem var(--sans);color:var(--dim);margin-top:2px}.ln:hover span{color:var(--c1)}.ln q{quotes:none;white-space:pre-line;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden}
+.ai{border-top:1px solid var(--line);margin-top:20px}.ai[hidden]{display:none}.ai h2{margin:16px 0 0}.res b{color:var(--ink,inherit)}
 .pp{padding:12px 0;border-bottom:1px solid var(--line);width:100%;display:block}
 .pp b{font:500 1.125rem/1.3 var(--book)}.pp span{color:var(--dim);display:block;font-size:.9375rem}
 .st{padding:14px 0;border-bottom:1px solid var(--line)}
@@ -70,7 +73,7 @@ dialog::backdrop{background:#0009}
 .dl svg{width:100%;height:90px;display:block;margin:6px 0}
 .dl dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:14px 0;font-size:.9375rem}.dl dt{color:var(--dim)}.dl dd{margin:0}
 .dl details{margin-top:10px}.dl summary{cursor:pointer;color:var(--dim);min-height:36px}
-.dl label{display:block;margin:16px 0 6px;font-weight:600}.dl label.c{display:flex;gap:10px;font-weight:400;align-items:flex-start}
+.dl label{display:block;margin:16px 0 6px;font-weight:600}.dl label.c{display:flex;gap:10px;font-weight:400;align-items:flex-start}.dl label.c[hidden]{display:none}
 .chip.warn{border-color:var(--c2)}.dl select,.dl input:not([type=checkbox]):not([type=range]){width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:44px}
 .dl input[type=range]{width:100%;accent-color:var(--c1);height:36px}
 .row{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}.row .chip{background:var(--bg)}
@@ -111,7 +114,7 @@ dialog::backdrop{background:#0009}
   <nav role="tablist" id="nav"></nav>
 </div></header>
 <main class="wrap" id="main"><div class="pane" id="p-sheet" hidden></div><div class="pane" id="p-ask" hidden></div><div class="pane" id="p-people" hidden></div><div class="pane" id="p-story" hidden></div></main>
-<div class="bar" id="bar" hidden><div class="wrap"><form id="form"><input id="ask" placeholder="Ask about the story" autocomplete="off" enterkeyhint="send" aria-label="Question"><select id="eng" aria-label="Who answers"><option value="local">Local</option><option value="claude">Claude</option></select><button class="go" id="go">Ask</button></form></div></div>
+<div class="bar" id="bar" hidden><div class="wrap"><form id="form"><input id="ask" placeholder="Ask about the story" autocomplete="off" enterkeyhint="send" aria-label="Question"><select id="eng" aria-label="Who answers"></select><button class="go" id="go">Ask</button></form></div></div>
 <dialog id="dlg"><div class="dl" id="dl"></div></dialog>
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -134,9 +137,15 @@ async function load(){
   const c=chapters[S.book.pos+'.'+S.chap];
   plain=S.book.source=='epub';
   $('#where').innerHTML=`<b>${esc(named(S.book,', book '))}</b>`+(plain?`<span>${c?`Finished ${esc(c.title)}`:'No chapter finished yet'}</span>`:`<span${S.manual?' class="man"':''}>${S.manual?'Set by hand: ':''}${c?esc(c.title)+', ':''}${hms(S.cut)}</span>`);
-  if(!$('#eng').dataset.set)$('#eng').value=S.settings.engine;
+  engines();
   sheet=null;memo={};render();loadTerms().then(()=>{for(const t of['ask','people','story'])link(pane(t))}).catch(()=>{});
 }
+const SHORT={local:'Local',claude:'Claude',other:'Server',none:'Search'};
+function engines(){ // who can answer now; a choice made here lasts until the page is reloaded
+  const e=$('#eng'),old=e.dataset.set&&S.ready.includes(e.value)?e.value:null;
+  e.innerHTML=S.ready.map(x=>`<option value="${x}">${SHORT[x]}</option>`).join('');
+  e.value=old||(S.ready.includes(S.settings.engine)?S.settings.engine:'none');bar()}
+function bar(){const n=$('#eng').value=='none';$('#ask').placeholder=n?'Search the book':'Ask about the story';$('#go').textContent=n?'Find':'Ask'}
 /* every tab keeps its own drawn page, so changing tabs never redraws or jumps */
 const pane=t=>$('#p-'+t),views={sheet:()=>vSheet(),ask:()=>vAsk(),people:()=>vPeople(),story:()=>vStory()};
 const tabs=()=>Object.keys(views).filter(t=>t!='sheet'||S?.sheet);
@@ -240,7 +249,7 @@ $('#main').onclick=e=>{
   else if(m)ask(m.textContent,m.dataset.mode);
   else if(a)go(a.dataset.ask);
   else if(z){const x=chat[z.dataset.m].src.find(y=>y.n==z.dataset.cite);if(x)open(head(at([x.b,x.c,x.t]))+`<p class="hint">${x.note?"AI chapter note, ":""}book ${x.b}${timed(x.b)?`, ${hms(x.t)}`:''}</p><div class="txt">${esc(x.text)}</div>`)}
-  else if(r&&!busy){const x=chat[r.dataset.re];ask(x.q,x.mode,'claude')}
+  else if(r&&!busy){const x=chat[r.dataset.re];ask(x.q,x.mode,r.dataset.think?x.engine:'claude',!!r.dataset.think)}
   else if(p)person(ppl.people[p.dataset.pp]);
 };
 /* names in any text: people, places, things, and words the glossary hasn't covered */
@@ -285,8 +294,8 @@ async function ask_here(w){ // no entry yet: answer it right here
   const fin=t=>{put(t);el.removeAttribute('data-linked');link({id:'dl',querySelector:()=>({textContent:w}),querySelectorAll:()=>[el]})};
   if(quick[k])return fin(quick[k]);
   try{const r=await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q:`Who or what is ${w}? Answer in 1 to 3 sentences.`,engine:$('#eng').value,book:sel.book,t:sel.t,history:[]})});
-    if(!r.ok)throw Error((await r.json()).error);let t='';
-    for(const p of (await r.text()).split('\n\n'))if(p.startsWith('data: ')){const d=JSON.parse(p.slice(6));if(d.error)throw Error(d.error);t+=d.t||''}
+    if(!r.ok)throw Error((await r.json()).error);let t='';const said=l=>l.slice(0,3).map(x=>x.text).join('\n\n');
+    for(const p of (await r.text()).split('\n\n'))if(p.startsWith('data: ')){const d=JSON.parse(p.slice(6));if(d.error)throw Error(d.error);t+=d.t||(!t&&d.lines?said(d.lines)||'Nothing about this in what you’ve read.':'')}
     fin(quick[k]=t)}catch(e){put(e.message)}}
 function person(x,deeper){const row=l=>`<div class="st"><h3><small>${esc(at(l.at))}</small></h3><p>${esc(l.did)}</p></div>`,f=x.log.filter(l=>l.here).reverse(),o=x.log.filter(l=>!l.here).reverse();
     open(head(x.name)+(x.aka.length?`<p class="hint">Also ${esc(x.aka.join(', '))}</p>`:'')+(art=='off'?'':x.growth?.length?grown(x):x.face?`<img class="big" src="/faces/${x.face}-${art}-${brush}.webp" alt="Portrait of ${esc(x.name)}" width="768" height="768">`:'')+`<div class="txt">${esc(x.bio)}</div>`+(f.length?`<h2>Chapter by chapter</h2>${f.map(row).join('')}`:'')+
@@ -294,33 +303,35 @@ function person(x,deeper){const row=l=>`<div class="st"><h3><small>${esc(at(l.at
 const go=q=>{show('ask');ask(q)};
 
 async function vAsk(){draw()}
+const bookLines=(m,i)=>m.lines?.length?`<div class="lines"><h4>From the book</h4>${m.lines.map(l=>{const x=m.src.find(s=>s.n==l.n);return`<button class="ln" data-m="${i}" data-cite="${l.n}"><q>${esc(l.text)}</q><span>${esc(at([x.b,x.c,x.t]))}</span></button>`}).join('')}</div>`:m.lines&&m.done?`<p class="hint">${m.engine=='none'?`Nothing about that in what you’ve ${plain?'read':'heard'}.`:'No line in the book clearly backs this up, so take this answer with care.'}</p>`:'';
 function draw(){
-  let h=chat.length?'':`<p class="empty">${plain?`Answers use only the chapters you’ve finished${S.chap==null?', and that is none yet':`, up to ${esc(at([S.book.pos,S.chap]))}`}.`:`Answers use only what you’ve heard up to ${hms(S.cut)}.`} Rough spelling is fine for names.</p>`;
+  const no=$('#eng').value=='none';
+  let h=chat.length?'':no?`<p class="empty">Search finds the book’s own lines${plain?' in the chapters you’ve finished':`, up to ${hms(S.cut)}`}. No AI is used. Rough spelling is fine for names.</p>`:`<p class="empty">${plain?`Answers use only the chapters you’ve finished${S.chap==null?', and that is none yet':`, up to ${esc(at([S.book.pos,S.chap]))}`}.`:`Answers use only what you’ve heard up to ${hms(S.cut)}.`} Rough spelling is fine for names.</p>`;
   h+=chat.map((m,i)=>{const cites=t=>esc(t).replace(/\s*\[(\d+(?:\s*,\s*\d+)*)\]/g,(_,n)=>n.split(',').map(x=>m.src.some(s=>s.n==+x)?`<button class="cite" data-m="${i}" data-cite="${+x}" aria-label="Show source ${+x}">${+x}</button>`:'').join(''));
     return`<div class="q">${esc(m.q)}</div>${m.fixed?`<div class="meta">${Object.entries(m.fixed).map(([a,b])=>`Read “${esc(a)}” as ${esc(b)}`).join(', ')}</div>`:''}
-    <div class="a${m.a||m.err?'':' wait'}">${m.a?cites(m.a):m.err?'':m.wait?`Waiting for ${esc(m.model)}. A first answer can take a minute or two`:'Looking through what you’ve heard'}</div>${m.err?`<div class="a err">${esc(m.err)}</div>`:''}
-    ${m.done?`<div class="meta"><span>${m.engine=='claude'?'Claude':esc(m.model||'Local AI')}, ${m.secs}s</span>${m.engine!='claude'&&S.settings.has_key?`<button data-re="${i}">Ask Claude instead</button>`:''}</div>`:''}`}).join('');
-  h+=`<div class="quick"><button class="chip" data-mode="catchup">Catch me up</button><button class="chip" data-mode="last15">${plain?'The last chapter':'Last 15 minutes'}</button></div>`;
+    ${m.engine=='none'&&!m.err?'':`<div class="a${m.a||m.err?'':' wait'}">${m.a?cites(m.a):m.err?'':m.wait?m.think?'Thinking it over. This can take a minute or two':`Waiting for ${esc(m.model)}. A first answer can take a minute or two`:'Looking through what you’ve heard'}</div>`}${m.err?`<div class="a err">${esc(m.err)}</div>`:''}
+    ${bookLines(m,i)}${m.done&&m.engine!='none'?`<div class="meta"><span>${m.engine=='claude'?'Claude':esc(m.model||'Local AI')}, ${m.secs}s</span>${m.engine!='claude'&&!m.think?`<button data-re="${i}" data-think="1">Think it over</button>`:''}${m.engine!='claude'&&S.settings.has_key?`<button data-re="${i}">Ask Claude instead</button>`:''}</div>`:''}`}).join('');
+  if(!no)h+=`<div class="quick"><button class="chip" data-mode="catchup">Catch me up</button><button class="chip" data-mode="last15">${plain?'The last chapter':'Last 15 minutes'}</button></div>`;
   pane('ask').innerHTML=h;if(!busy)link(pane('ask'));
 }
-async function ask(q,mode,engine){
+async function ask(q,mode,engine,think){
   if(busy||!q.trim())return;busy=true;$('#go').disabled=true;
-  const m={q,mode,a:'',src:[],t0:Date.now()};
+  const m={q,mode,think:think||S.settings.think,a:'',src:[],t0:Date.now()};
   const history=chat.filter(x=>x.a&&x.done&&!x.mode).slice(-2).map(x=>({q:x.q,a:x.a}));chat.push(m);draw();scrollTo(0,document.body.scrollHeight);
   try{
-    const r=await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q,mode,engine:engine||$('#eng').value,book:sel.book,t:sel.t,history})});
+    const r=await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q,mode,think,engine:engine||$('#eng').value,book:sel.book,t:sel.t,history})});
     if(!r.ok)throw Error((await r.json()).error);
     const rd=r.body.getReader(),de=new TextDecoder();let buf='';
     for(;;){const{done,value}=await rd.read();if(done)break;buf+=de.decode(value,{stream:true});let i;
       while((i=buf.indexOf('\n\n'))>=0){const d=JSON.parse(buf.slice(6,i));buf=buf.slice(i+2);
         if(d.sources){m.src=d.sources;m.engine=d.engine;m.model=d.model;if(Object.keys(d.fixed||{}).length)m.fixed=d.fixed}
-        if(d.wait)m.wait=1;if(d.t)m.a+=d.t;if(d.error)m.err=d.error;if(d.done)m.done=true;draw()}}
+        if(d.wait)m.wait=1;if(d.t)m.a+=d.t;if('lines'in d)m.lines=d.lines;if(d.error)m.err=d.error;if(d.done)m.done=true;draw()}}
     if(!m.done&&!m.err)m.err='The answer was cut off. Try again.';
   }catch(e){m.err=e.message}
   m.secs=Math.round((Date.now()-m.t0)/1000);busy=false;$('#go').disabled=false;draw();
 }
 $('#form').onsubmit=e=>{e.preventDefault();const q=$('#ask').value;if(!busy){$('#ask').value='';ask(q)}};
-$('#eng').onchange=()=>$('#eng').dataset.set=1;
+$('#eng').onchange=()=>{$('#eng').dataset.set=1;bar();if(!busy)draw()};
 
 var ppl;
 /* one picture per change of look, newest first shown */
@@ -337,7 +348,7 @@ const pending=()=>S.prep.done<S.prep.total?`<p class="hint">Chapter notes are st
 async function vPeople(){ppl=await get('people');
   let h=pending()+artbar();
   if(ppl.fresh.length)h+=`<h2>${plain?'In the chapter you just finished':'In the current chapter'}</h2><div class="quick" style="margin-top:0">${ppl.fresh.map(f=>`<button class="chip" data-ask="Who or what is ${esc(f.name)}?">${esc(f.name)}</button>`).join('')}</div>`;
-  h+=ppl.people.length?`<input class="find" id="pf" placeholder="Find someone" aria-label="Find someone"><div id="pl">${ppl.people.map((p,i)=>`<button class="pp${art=='off'?'':' f'}" data-pp="${i}">${face(p)}<div><b>${esc(p.name)}</b><span>${esc(p.who)}</span><span>${p.met?'Last seen':'Mentioned'} in ${esc(at(p.seen))}</span></div></button>`).join('')}</div>`:'<p class="empty">No one here yet. People appear once a chapter you’ve finished has notes.</p>';
+  h+=ppl.people.length?`<input class="find" id="pf" placeholder="Find someone" aria-label="Find someone"><div id="pl">${ppl.people.map((p,i)=>`<button class="pp${art=='off'?'':' f'}" data-pp="${i}">${face(p)}<div><b>${esc(p.name)}</b><span>${esc(p.who)}</span><span>${p.met?'Last seen':'Mentioned'} in ${esc(at(p.seen))}</span></div></button>`).join('')}</div>`:`<p class="empty">No one here yet. ${S.settings.prep=='none'?'An AI has to prepare the book for this. Pick one in Settings.':'People appear once a chapter you’ve finished has notes.'}</p>`;
   pane('people').innerHTML=h;if($('#pf'))$('#pf').oninput=e=>{const q=e.target.value.toLowerCase();document.querySelectorAll('.pp').forEach(b=>b.style.display=b.textContent.toLowerCase().includes(q)?'':'none')};
 }
 async function vStory(){const s=await get('story');
@@ -373,17 +384,42 @@ function timePlace(id){shown=null;
   $('#ps').onclick=()=>{sel={book:$('#pb').value,t:+$('#pt').value};$('#dlg').close();load()};
   $('#pl2').onclick=()=>{sel={};$('#dlg').close();load()};
 }
-$('#gear').onclick=()=>{if(!S)return;shown=null;const s=S.settings;
-  open(head('Settings')+`<label for="se">AI for answers and chapter notes</label><select id="se"><option value="local">Local AI (free, private)</option><option value="claude">Claude (sends book excerpts, uses API credit)</option></select>
-  <label for="sm">Claude model for answers and checking notes</label><select id="sm">${Object.entries(S.claude).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
-  <label for="sl">Local model</label><select id="sl">${S.local.map(m=>`<option value="${esc(m.id)}">${esc(m.id)}${m.gb?` (${m.gb} GB)`:''}</option>`).join('')}</select>
-  <p class="hint">The first answer after a switch or a long break is slow while the model loads.</p>
-  <label for="sk">Claude API key</label><input id="sk" type="password" autocomplete="off" placeholder="${s.has_key?'Saved. Paste a new one to replace it':'Paste a key to turn Claude on'}">
+const NAMES={local:'Local AI (Ollama)',claude:'Claude',other:'Other AI server',none:'No AI'};
+const list=(id,o)=>`<select id="${id}">${o.map(([k,v])=>`<option value="${esc(k)}">${esc(v)}</option>`).join('')}</select>`;
+
+$('#gear').onclick=()=>{if(!S)return;shown=null;const s=S.settings,who=Object.entries(NAMES);
+  open(head('Settings')+`<label for="se">Answers your questions</label>${list('se',who.map(([k,v])=>[k,k=='none'?'No AI, search the book’s text':v]))}
+  <label for="sp">Prepares your books</label>${list('sp',who.map(([k,v])=>[k,k=='none'?'No AI, keep what’s there':v]))}<p class="hint" id="sw"></p>
+  <section class="ai" data-ai="local"><h2>Local AI (Ollama)</h2>${S.local.length?`<label for="sl">Model</label>${list('sl',S.local.map(m=>[m.id,m.id+(m.gb?` (${m.gb} GB)`:'')]))}<p class="hint">Free, and nothing leaves your network. The first answer after a long break is slow while the model loads.</p>`:`<p class="hint warn">Ollama isn’t answering at ${esc(S.ollama)}, or it has no models yet.</p>`}</section>
+  <section class="ai" data-ai="claude"><h2>Claude</h2><label for="sm">Model</label>${list('sm',Object.entries(S.claude))}
+  <label for="sk">API key</label><input id="sk" type="password" autocomplete="off" placeholder="${s.has_key?'Saved. Paste a new one to replace it':'Paste your key'}"><p class="hint">Sends parts of the book to Anthropic and uses your API credit.</p></section>
+  <section class="ai" data-ai="other"><h2>Other AI server</h2><label for="ou">Address</label><input id="ou" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="http://192.168.1.20:1234/v1">
+  <label for="om">Model</label><input id="om" list="ol" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Name of the model"><datalist id="ol">${S.other.map(m=>`<option value="${esc(m)}">`).join('')}</datalist>
+  <label for="ok">API key, if it needs one</label><input id="ok" type="password" autocomplete="off" placeholder="${s.other_key?'Saved. Paste a new one to replace it':'None'}"><p class="hint">For LM Studio, llama.cpp and most cloud services: anything with an OpenAI-style address. Parts of the book are sent there, and a paid service will bill you.</p></section>
+  <label class="c" id="stl"><input type="checkbox" id="st"${s.think?' checked':''}> <span>Let it think before every answer. More answers are right, but they take about three times as long.</span></label>
   <label class="c"><input type="checkbox" id="sr"${s.earlier_read?' checked':''}> <span>I’ve read all earlier books in a series, even if ${S.sources[0]||'their place here'} doesn’t say so</span></label>
-  <p class="hint">Chapter notes: ${S.prep.done} of ${S.prep.total} ${plain?'finished':'heard'} chapters ready.${S.prep.state=='working'?` Working on ${esc(S.prep.what)}.`:''}</p>${S.warning?`<p class="hint warn">${esc(S.warning)}</p>`:''}<div class="row"><button class="go" id="sv">Save</button></div>`);
-  $('#se').value=s.engine;$('#sm').value=s.claude_model;$('#sl').value=s.local_model;
-  $('#sv').onclick=async()=>{const r=await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({engine:$('#se').value,claude_model:$('#sm').value,...($('#sl').value?{local_model:$('#sl').value}:{}),earlier_read:$('#sr').checked,key:$('#sk').value})});if(r.ok){delete $('#eng').dataset.set;$('#dlg').close();load()}};
+  <p class="hint">Chapter notes: ${S.prep.done} of ${S.prep.total} ${plain?'finished':'heard'} chapters ready.${S.prep.state=='working'?` Working on ${esc(S.prep.what)}.`:S.prep.state=='waiting'?` Stopped for now: ${esc(S.prep.what)}`:''}</p>${S.warning?`<p class="hint warn">${esc(S.warning)}</p>`:''}<p class="hint warn" id="sx" role="alert"></p><div class="row"><button class="go" id="sv">Save</button></div>`);
+  $('#se').value=s.engine;$('#sp').value=s.prep;$('#sm').value=s.claude_model;if($('#sl'))$('#sl').value=s.local_model;$('#ou').value=s.other_url;$('#om').value=s.other_model;
+  document.querySelectorAll('.ai').forEach(x=>x.insertAdjacentHTML('beforeend',`<div class="row"><button class="chip" data-try="${x.dataset.ai}">Test this AI</button></div><div class="hint res" aria-live="polite"></div>`));
+  const part={local:()=>$('#sl')?.value?{local_model:$('#sl').value}:{},claude:()=>({claude_model:$('#sm').value,key:$('#sk').value}),other:()=>({other_url:$('#ou').value,other_model:$('#om').value.trim(),other_key:$('#ok').value})};
+  const model={local:()=>$('#sl')?.value,claude:()=>$('#sm').value,other:()=>$('#om').value.trim()};
+  const res=e=>document.querySelector(`[data-ai=${e}] .res`),old=e=>{const t=S.trials[e+'|'+model[e]()];res(e).innerHTML=t?verdict(t):''};
+  const draw2=()=>{const a=$('#se').value,p=$('#sp').value;document.querySelectorAll('.ai').forEach(x=>x.hidden=![a,p].includes(x.dataset.ai));
+    $('#stl').hidden=!['local','other'].includes(a);
+    $('#sw').textContent=p=='none'?'No new summaries, people or places are made. Search and the character sheet work without them.':p=='local'?'Summaries, people, places and a search index. It runs in the background, further chapters at night.':'Summaries, people, places and a search index for the whole book you’re in, right away.'+(p=='claude'?' Costs roughly $2.50 a book.':'')};
+  const save=async b=>{const r=await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}),d=await r.json();if(!r.ok)throw Error(d.error);Object.assign(S,d);return d};
+  $('#se').onchange=$('#sp').onchange=draw2;draw2();for(const e in part){old(e);document.querySelector(`[data-ai=${e}]`).onchange=()=>old(e)}
+  document.querySelectorAll('[data-try]').forEach(b=>b.onclick=async()=>{const e=b.dataset.try,o=res(e);b.disabled=true;o.textContent='Starting the test';
+    try{await save(part[e]());let r=await(await fetch('/api/trial',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({engine:e})})).json();
+      while(r.state=='working'){if(!o.isConnected)return;o.textContent=`${r.engine==e?'Testing':'Another test is running'}: ${r.what} (step ${r.step} of ${r.of}). You can leave this page.`;await new Promise(f=>setTimeout(f,1500));r=await(await fetch('/api/trial')).json()}
+      if(r.state=='failed')throw Error(r.error);S.trials[r.engine+'|'+r.model]=r.result;o.innerHTML=verdict(r.result)}catch(x){o.textContent=x.message}b.disabled=false});
+  $('#sv').onclick=async()=>{const u=[$('#se').value,$('#sp').value];
+    if(u.includes('claude')&&!s.has_key&&!$('#sk').value.trim())return $('#sx').textContent='Claude needs an API key.';
+    if(u.includes('other')&&!($('#ou').value.trim()&&$('#om').value.trim()))return $('#sx').textContent='The other AI server needs an address and a model.';
+    try{await save({engine:u[0],prep:u[1],earlier_read:$('#sr').checked,think:$('#st').checked,...part.local(),...part.claude(),...part.other()});delete $('#eng').dataset.set;$('#dlg').close();load()}catch(x){$('#sx').textContent=x.message}};
 };
+const verdict=t=>{const h=t.hours,time=h<1?`${Math.max(1,Math.round(h*60))} minutes`:h<10?`${h.toFixed(1)} hours`:`${Math.round(h)} hours`,W={good:'good',fair:'usable',poor:'not good enough'};
+  return`<p><b>Answers: ${W[t.answers]}.</b> ${t.right} of ${t.asked} right, and it admitted ${t.honest} of ${t.traps} things the story doesn’t say. About ${Math.max(2,Math.round(t.answer_s))} seconds per answer.</p><p><b>Preparing books: ${W[t.prepare]}.</b> ${!t.long?'It lost the start of a long chapter: its context is probably set too small (32,000 tokens is enough). ':''}${!t.notes?'Its chapter notes were incomplete. ':''}${!t.index?'It couldn’t make the search index, so questions find less. ':''}${t.book?esc(t.book):'An average novel'} would take about ${time}.</p>`};
 /* swipes. The outer 24px are left to Android's own back gesture. */
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const slide=(el,to,ms,ease='cubic-bezier(.2,.8,.2,1)')=>{el.style.transition=calm||!ms?'none':`transform ${ms}ms ${ease}`;el.style.transform=to};
