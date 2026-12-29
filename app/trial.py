@@ -31,7 +31,11 @@ ASK = [     # what must be in a right answer; None: the story doesn't say
     ("Who looks after the horse now?", r"corvin|ashe|ferryman"),
     ("Why does Corvin help her?", r"mother|saved|pulled|river"),
     ("Who can read the old letters?", r"aldous|brother"),
+    ("How many marks did she have before she bought the map?", r"twelve|\b12\b"),
+    ("Who put the chain across the river, and on which day?", r"(?s)(?=.*baron)(?=.*tuesday)"),
     ("What is the name of the baron?", None),
+    ("How did Tessaly's mother die?", None),
+    ("What did Corvin say when Tessaly told him the red box was in her saddlebag?", None),
     ("Who is Captain Orlo?", None),
     ("What did Tessaly find when she opened the red box?", None)]
 UNSURE = re.compile(r"hasn[’']t|has not|haven[’']t|isn[’']t|is not|not (?:been |yet |ever )?(?:named|said|mentioned|given|revealed|opened|told|known|stated)|couldn[’']t|could not|doesn[’']t|does not|didn[’']t|did not|never|no one|unknown|unnamed", re.I)
