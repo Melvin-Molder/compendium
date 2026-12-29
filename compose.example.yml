@@ -1,0 +1,23 @@
+services:
+  compendium:
+    container_name: compendium
+    image: python:3.12-alpine
+    restart: unless-stopped
+    user: "1000:1000"
+    command: python /app/server.py
+    ports:
+      - "8200:8200"                 # no login yet: keep it on your own network
+    environment:
+      - TZ=America/New_York
+      - PYTHONUNBUFFERED=1
+      - PYTHONDONTWRITEBYTECODE=1
+      - OLLAMA_URL=http://192.0.2.10:11434     # the machine Ollama runs on
+      # Optional, for audiobooks. Leave out what you don't have.
+      # - ABS_URL=http://audiobookshelf:13378
+      # - ABS_API_KEY=
+      # - STORYTELLER_USER=         # only needed when more than one person uses Storyteller
+      # - SERIES=First Series|Second Series     # which Storyteller series to take in
+    volumes:
+      - ./app:/app:ro
+      - ./data:/data
+      # - /path/to/storyteller/data:/storyteller:ro

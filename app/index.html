@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#11161c">
+<title>Compendium</title>
+<link rel="manifest" href="/manifest.json"><link rel="icon" href="/icon.svg">
+<style>
+:root{--bg:#11161c;--panel:#192028;--line:#2b3540;--ink:#e8e6df;--dim:#98a3ad;--c1:#8ed0ea;--c2:#f0906a;--c3:#c2a5f0;--c0:#a9b8a2;--c:var(--c0);--sans:system-ui,"Segoe UI",Roboto,sans-serif;--book:"Iowan Old Style",Charter,"Noto Serif",Georgia,serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--sans);-webkit-text-size-adjust:100%}
+button,input,select{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;text-align:left;cursor:pointer}
+:focus-visible{outline:2px solid var(--c1);outline-offset:2px;border-radius:6px}
+h2{font-size:1rem;font-weight:600;margin:28px 0 10px}
+h2 small{color:var(--dim);font-weight:400;font-size:.875rem;margin-left:6px}
+.wrap{max-width:860px;margin:0 auto;padding:0 16px}
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
+.top{display:flex;align-items:center;gap:12px;padding:10px 0}
+.where{flex:1;min-width:0}
+.where b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.where span{color:var(--dim);font-size:.875rem;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.where .man{color:var(--c2)}
+.gear{width:44px;height:44px;display:grid;place-items:center;color:var(--dim);flex:none}
+nav{display:flex;gap:22px}
+nav button{padding:8px 0 10px;color:var(--dim);border-bottom:2px solid transparent;min-height:42px}
+nav [aria-selected=true]{color:var(--ink);border-color:var(--c1)}
+main{padding-bottom:110px;min-height:calc(100dvh - 110px);touch-action:pan-y}
+body{overflow-x:clip}
+#main{position:relative}.pane{display:flow-root}.pane[hidden]{display:none}.pane.beside{position:absolute}
+[data-slot="1"]{--c:var(--c1)}[data-slot="2"]{--c:var(--c2)}[data-slot="3"]{--c:var(--c3)}
+.hint{color:var(--dim);font-size:.875rem;margin:8px 0 0}
+.new{color:var(--c2);font-size:.8125rem;margin-left:7px}
+.find{width:100%;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:14px 0 4px}
+.kill{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);width:100%}
+.kill span{color:var(--dim)}
+.quick{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}
+.chip{border:1px solid var(--line);border-radius:20px;padding:8px 14px;min-height:40px}
+.chip:hover{border-color:var(--c1)}
+.q{margin:22px 0 6px auto;background:var(--panel);border-radius:14px 14px 3px 14px;padding:9px 14px;width:fit-content;max-width:85%}
+.a{font:1.0625rem/1.6 var(--book);white-space:pre-wrap;max-width:65ch;min-height:1.6em}
+.a.err{color:var(--c2);font-family:var(--sans);font-size:1rem}
+.cite{color:var(--c1);font:600 .75rem var(--sans);vertical-align:.35em;padding:4px 3px}
+.meta{color:var(--dim);font-size:.875rem;margin-top:6px;display:flex;gap:6px 16px;flex-wrap:wrap}
+.meta button{color:var(--c1);min-height:32px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:10px 0 calc(10px + env(safe-area-inset-bottom));z-index:4}
+.bar form{display:flex;gap:8px}
+.bar input{flex:1;min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;min-height:46px}
+.bar select{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:0 8px}
+.go{background:var(--c1);color:#0c1318;font-weight:600;border-radius:10px;padding:0 18px;min-height:46px}
+.go:disabled{opacity:.5}
+.pp{padding:12px 0;border-bottom:1px solid var(--line);width:100%;display:block}
+.pp b{font:500 1.125rem/1.3 var(--book)}.pp span{color:var(--dim);display:block;font-size:.9375rem}
+.st{padding:14px 0;border-bottom:1px solid var(--line)}
+.st h3{margin:0 0 4px;font:500 1.125rem/1.3 var(--book)}.st p{margin:0;font-family:var(--book);max-width:68ch}
+.st h3 small{font:400 .875rem var(--sans);color:var(--dim)}
+dialog{background:var(--panel);color:var(--ink);border:0;padding:0;width:min(560px,100%);max-width:none;max-height:88dvh;margin:auto auto 0;border-radius:16px 16px 0 0;overflow:hidden auto;overscroll-behavior:contain;touch-action:pan-y}
+dialog::backdrop{background:#0009}
+@media(min-width:700px){dialog{margin:auto;border-radius:14px}}
+.dl:before{content:"";display:block;width:36px;height:4px;border-radius:2px;background:var(--line);margin:-8px auto 12px}
+@media(min-width:700px){.dl:before{display:none}}
+.dl{padding:18px 20px calc(24px + env(safe-area-inset-bottom))}
+.dl header{position:static;background:none;border:0;display:flex;justify-content:space-between;gap:12px;padding:0}
+.dl h1{font:500 1.5rem/1.2 var(--book);margin:0}.dl header button{width:44px;height:44px;margin:-8px -10px 0 0;display:grid;place-items:center;color:var(--dim);font-size:1.4rem;flex:none}
+.dl .lv{color:var(--c);font-weight:600}
+.dl .txt{font:1.0625rem/1.6 var(--book);white-space:pre-wrap;margin:12px 0}
+.dl .txt b{font:600 .875rem var(--sans);color:var(--c);display:block;margin-top:10px}
+.dl svg{width:100%;height:90px;display:block;margin:6px 0}
+.dl dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:14px 0;font-size:.9375rem}.dl dt{color:var(--dim)}.dl dd{margin:0}
+.dl details{margin-top:10px}.dl summary{cursor:pointer;color:var(--dim);min-height:36px}
+.dl label{display:block;margin:16px 0 6px;font-weight:600}.dl label.c{display:flex;gap:10px;font-weight:400;align-items:flex-start}
+.chip.warn{border-color:var(--c2)}.dl select,.dl input:not([type=checkbox]):not([type=range]){width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:44px}
+.dl input[type=range]{width:100%;accent-color:var(--c1);height:36px}
+.row{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}.row .chip{background:var(--bg)}
+.warn{color:var(--c2)}
+.empty{color:var(--dim);padding:26px 0;max-width:60ch}
+@media(prefers-reduced-motion:no-preference){dialog[open]{animation:up .18s ease-out}@keyframes up{from{transform:translateY(24px)}}.wait:after{content:"…";animation:b 1.2s infinite}@keyframes b{50%{opacity:.2}}}
+.try{display:flex;align-items:center;gap:8px;margin:14px 0 10px;font-size:14px;color:var(--dim)}
+.try button{text-align:center;padding:0;font-weight:600;min-width:44px;min-height:40px;border:1px solid var(--line);border-radius:8px;background:none;color:var(--ink);font:inherit}.try button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.gain{font-size:14px;color:var(--dim)}.gain b{color:var(--c)}
+.bars{display:block;width:100%;margin-top:10px}.bars.big{touch-action:pan-y;cursor:pointer}
+.ax{display:flex;justify-content:space-between;font-size:12px;color:var(--dim);margin-top:4px}
+.pick{min-height:24px;margin:6px 0 0;font-size:15px}.pick b{color:var(--c)}
+.ms{display:grid;grid-template-columns:48px 1fr;gap:6px 12px;margin-top:8px}.ms b{color:var(--c)}
+.tm{color:inherit;text-decoration:underline;text-decoration-color:var(--dim);text-decoration-thickness:1px;text-underline-offset:.22em;cursor:pointer}
+.tm:active{color:var(--c1)}.dl header .bk{margin:-8px 0 0 -12px;font-size:1.2rem}.dl header h1{flex:1}
+.try .wd{padding:0 14px}
+.pp.f{display:grid;grid-template-columns:56px 1fr;gap:14px;align-items:center}
+.face{width:56px;height:56px;border-radius:50%;overflow:hidden;background:var(--panel);display:grid!important;place-items:center;font:500 1.375rem/1 var(--book)!important;color:var(--dim)}
+.face:before{content:attr(data-i)}.face.has:before{content:none}.face img,.big{display:block;width:100%;height:100%;object-fit:cover}
+.grow{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:8px}.grow button{border-radius:8px;overflow:hidden;border:2px solid transparent;aspect-ratio:1}.grow button[aria-pressed=true]{border-color:var(--c1)}.grow img{display:block;width:100%;height:100%;object-fit:cover}
+.big{aspect-ratio:1;height:auto;border-radius:12px;margin-top:12px}
+.hero{margin-top:14px;position:relative;border-radius:14px;overflow:hidden;background:var(--panel)}.hero img{display:block;width:100%;aspect-ratio:5/4;object-fit:cover;object-position:50% 12%}
+.hero div{position:absolute;inset:auto 0 0;padding:60px 16px 12px;background:linear-gradient(transparent,#11161ce6 75%)}.hero.no div{position:static;padding:16px}
+.hero h1{font:500 1.75rem/1.15 var(--book);margin:0}.hero span{color:#c3cbd2;font-size:.875rem}
+.mtabs{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:10px 0 16px}
+.mtabs button{grid-column:span 2;background:var(--panel);border-radius:10px;padding:9px 12px;min-height:46px;border:2px solid transparent;text-align:center}.mtabs button[data-slot]{grid-column:span 3;text-align:left;font:1rem/1.25 var(--book)}
+.mtabs button[data-slot] b{display:block;font:700 1.75rem/1.1 var(--sans);color:var(--c);font-variant-numeric:tabular-nums}.mtabs button[aria-pressed=true]{border-color:var(--c,var(--ink))}.mtabs button small{color:var(--dim);font-size:.875rem;margin-left:5px}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.tile{background:var(--panel);border-radius:10px;padding:10px 6px 9px;text-align:center;min-width:0}
+.tile span{display:block;font-size:.875rem;color:var(--dim)}.tile b{display:block;font-size:1.625rem;line-height:1.25;font-variant-numeric:tabular-nums}.tile em{font-style:normal;display:block;font-size:.8125rem;color:var(--dim);min-height:1.2rem}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.hint+.two{margin-top:8px}.two+.hint{margin-top:16px}@media(min-width:700px){.two{grid-template-columns:repeat(4,1fr)}}
+.card{display:flex;flex-direction:column;justify-content:flex-start;background:var(--panel);border-radius:10px;padding:9px 12px 11px;min-height:76px;min-width:0}.card em{font-style:normal;display:flex;justify-content:space-between;align-items:baseline;gap:6px}.card em b{font-size:1.75rem;line-height:1.2;color:var(--c);font-variant-numeric:tabular-nums}.card em small{color:var(--dim);font-size:.8125rem}.card>span{display:block;line-height:1.25}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="top"><button class="where" id="where"><b>Compendium</b><span>Finding your place…</span></button>
+  <button class="gear" id="gear" aria-label="Settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg></button></div>
+  <nav role="tablist" id="nav"></nav>
+</div></header>
+<main class="wrap" id="main"><div class="pane" id="p-sheet" hidden></div><div class="pane" id="p-ask" hidden></div><div class="pane" id="p-people" hidden></div><div class="pane" id="p-story" hidden></div></main>
+<div class="bar" id="bar" hidden><div class="wrap"><form id="form"><input id="ask" placeholder="Ask about the story" autocomplete="off" enterkeyhint="send" aria-label="Question"><select id="eng" aria-label="Who answers"><option value="local">Local</option><option value="claude">Claude</option></select><button class="go" id="go">Ask</button></form></div></div>
+<dialog id="dlg"><div class="dl" id="dl"></div></dialog>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const hms=t=>{t=Math.max(0,Math.round(t));return Math.floor(t/3600)+':'+String(Math.floor(t%3600/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')};
+const ord=n=>n+(n==1?'st':n==2?'nd':n==3?'rd':'th'),lvl=l=>l[0]>1?`${ord(l[0])} tier, ${l[1]}`:`${l[1]}`;
+let S,sheet,sel={},tab=localStorage.tab||'sheet',chat=[],busy=false,chapters={};
+const qs=x=>{const p=new URLSearchParams(x);if(sel.book)p.set('book',sel.book);if(sel.t!=null)p.set('t',sel.t);return'?'+p};
+let memo={},plain=false; // plain: a book without audio, so no times, only finished chapters
+const named=(b,mid=' ')=>b.source=='epub'&&b.series==b.title?b.title:b.series+mid+b.pos;
+const timed=pos=>S.books.find(b=>b.series==S.book.series&&b.pos==pos)?.source!='epub';
+const clock=w=>timed(w[0])?hms(w[2]):'';
+async function get(u,x){const k=u+qs(x);if(u!='state'&&memo[k])return memo[k];const r=await fetch('/api/'+u+qs(x));const d=await r.json();if(!r.ok)throw Error(d.error);return u=='state'?d:memo[k]=d}
+const at=w=>{const c=chapters[w[0]+'.'+w[1]];return(S.multi?`Book ${w[0]}, `:'')+(c?c.title:'chapter '+(w[1]+1))};
+const full=w=>at(w)+(timed(w[0])?` (${hms(w[2])})`:'');
+
+async function load(){
+  try{S=await get('state')}catch(e){pane(tab).hidden=false;pane(tab).innerHTML=`<p class="empty warn">Couldn't load your place: ${esc(e.message)}</p>`;return}
+  if(!S.book)return none();
+  chapters={};S.chapters.forEach(c=>chapters[c.b+'.'+c.c]=c);S.multi=new Set(S.chapters.map(c=>c.b)).size>1;
+  const c=chapters[S.book.pos+'.'+S.chap];
+  plain=S.book.source=='epub';
+  $('#where').innerHTML=`<b>${esc(named(S.book,', book '))}</b>`+(plain?`<span>${c?`Finished ${esc(c.title)}`:'No chapter finished yet'}</span>`:`<span${S.manual?' class="man"':''}>${S.manual?'Set by hand: ':''}${c?esc(c.title)+', ':''}${hms(S.cut)}</span>`);
+  if(!$('#eng').dataset.set)$('#eng').value=S.settings.engine;
+  sheet=null;memo={};render();loadTerms().then(()=>{for(const t of['ask','people','story'])link(pane(t))}).catch(()=>{});
+}
+/* every tab keeps its own drawn page, so changing tabs never redraws or jumps */
+const pane=t=>$('#p-'+t),views={sheet:()=>vSheet(),ask:()=>vAsk(),people:()=>vPeople(),story:()=>vStory()};
+const tabs=()=>Object.keys(views).filter(t=>t!='sheet'||S?.sheet);
+function render(){
+  if(!tabs().includes(tab))tab='ask';
+  $('#nav').innerHTML=tabs().map(t=>`<button role="tab" data-tab="${t}">${t[0].toUpperCase()+t.slice(1)}</button>`).join('');
+  mark(tab);
+  for(const t of tabs()){const p=pane(t);p.hidden=t!=tab;if(!p.innerHTML)p.innerHTML='<p class="empty wait">Loading</p>';views[t]().catch(e=>p.innerHTML=`<p class="empty warn">${esc(e.message)}</p>`)}
+}
+function mark(t){document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab==t));$('#bar').hidden=t!='ask'}
+$('#nav').onclick=e=>{const b=e.target.closest('[data-tab]');if(b){settle?.();show(b.dataset.tab)}};
+const spots={};
+const spot=t=>t=='ask'?Math.max(0,$('#main').offsetTop+pane(t).offsetHeight+110-innerHeight):spots[t]||0; // questions open at the newest
+function show(t){
+  if(t!=tab){spots[tab]=scrollY;pane(tab).hidden=true;tab=localStorage.tab=t;pane(t).hidden=false;mark(t)}
+  scrollTo(0,spot(t));
+  if(t=='ask'&&$('#eng').value=='local')fetch('/api/warm',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).catch(()=>{});
+}
+
+/* time axis: whole series position in seconds, so charts span books */
+const gx=w=>{const b=S.books.filter(b=>b.series==S.book.series);let t=0;for(const x of b){if(x.pos==w[0])return t+w[2];t+=x.duration}return t};
+const now=()=>gx([S.book.pos,0,S.cut]);
+function chart(h,val,W,H,fill){
+  if(!h.length)return'';const x1=now(),x0=Math.min(gx(h[0][0]),x1-1),v=h.map(p=>val(p[1])),lo=Math.min(...v),hi=Math.max(...v,lo+1);
+  const X=w=>((gx(w)-x0)/(x1-x0)*W).toFixed(1),Y=n=>(H-4-(n-lo)/(hi-lo)*(H-10)).toFixed(1);
+  let d=`M${X(h[0][0])} ${Y(v[0])}`;h.slice(1).forEach((p,i)=>d+=`H${X(p[0])}V${Y(v[i+1])}`);d+=`H${W}`;
+  return`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${fill?`<path d="${d}V${H}H${X(h[0][0])}Z" fill="var(--c)" opacity=".13"/>`:''}<path d="${d}" fill="none" stroke="var(--c)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`}
+const steps=l=>(l[0]-1)*20+l[1];
+const recent=w=>now()-gx(w)<5400;
+
+/* class levels: gains per chapter of the current book, rather than a line over listening time */
+function gains(c){let p=0;const m={};c.history.forEach(([w,v])=>{const k=w[0]+'.'+w[1];m[k]=(m[k]||0)+v-p;p=v});return m}
+const chaps=()=>S.chapters.filter(c=>c.b==S.book.pos);
+function gain(c){const g=gains(c),k=c.at[0]+'.'+c.at[1];return g[k]>0?`<b>+${g[k]}</b> in ${esc(at(c.at))}`:`Since ${esc(at(c.gained))}`}
+function bars(cs,H,big){
+  const l=chaps(),W=330,w=W/l.length,gs=cs.map(gains),mx=Math.max(1,...gs.flatMap(g=>l.map(c=>g[c.b+'.'+c.c]||0))),duo=cs.length>1,y0=duo?H/2:H,room=(duo?H/2:H)-2;
+  const r=(i,g,k)=>{const v=g[l[i].b+'.'+l[i].c]||0,b=v>0?Math.max(2,v/mx*room):1;return`<rect data-i="${i}" x="${(i*w+w*.12).toFixed(1)}" y="${(k?y0+1:y0-b).toFixed(1)}" width="${(w*.76).toFixed(1)}" height="${b.toFixed(1)}" fill="${v>0?`var(--c${cs[k].slot})`:'var(--line)'}"/>`};
+  return`<svg class="bars${big?' big':''}" viewBox="0 0 ${W} ${H}" ${big?'data-bars role="img" aria-label="Levels gained in each chapter"':'aria-hidden="true"'}>${gs.map((g,k)=>l.map((_,i)=>r(i,g,k)).join('')).join('')}</svg>`}
+const axis=()=>`<div class="ax"><span>Chapter 1</span><span>${chaps().length}</span></div>`;
+function miles(c){let p=0;const o=[];c.history.forEach(([w,v])=>{for(const m of[10,25,...Array.from({length:40},(_,i)=>50*(i+1))])if(p<m&&v>=m)o.push([m,w]);p=v});
+  return`<h2>Milestones</h2><div class="ms">${o.reverse().map(([m,w])=>`<b>${m}</b><span>${esc(at(w))}</span>`).join('')}<b>New</b><span>${esc(at(c.gained))}${c.was.length?`, as ${esc(c.was[0])}`:''}</span></div>`}
+function pick(e){ // a tap picks the nearest chapter with a gain; single bars are too thin to hit
+  const s=e.target.closest('[data-bars]');if(!s)return;const c=sheet.classes[shown.dataset.cl],l=chaps(),g=gains(c),b=s.getBoundingClientRect(),x=(e.clientX-b.left)/b.width*l.length-.5;
+  const hit=l.map((_,i)=>i).filter(i=>g[l[i].b+'.'+l[i].c]>0).sort((a,z)=>Math.abs(a-x)-Math.abs(z-x))[0];if(hit==null)return;
+  s.querySelectorAll('rect').forEach(r=>r.style.opacity=r.dataset.i==hit?1:.4);$('#pick').innerHTML=`<b>+${g[l[hit].b+'.'+l[hit].c]}</b> in ${esc(l[hit].title)}`}
+
+let sec=localStorage.sec||'stats';
+const POOL={Vitality:'Health',Endurance:'Stamina',Wisdom:'Mana'};
+function layout(s,st,grp,kills){
+  const pic=art=='off'?null:ppl?.people?.find(p=>s.name.split(' ')[0]==p.name.split(' ')[0]&&p.growth?.length)?.growth.at(-1).file;
+  const as=`As of ${esc(at([S.book.pos,S.chap,S.cut]))}`,ix=k=>s.skills.indexOf(k),n=x=>x.toLocaleString('en-US');
+  const isNew=k=>recent(k.gained)?'<span class="new">new</span>':'',full=k=>k.lvl[1]>=(k.lvl[0]>2?30:20);
+  const note=st.length?`<p class="hint">Last read out in ${esc(at(s.stats[st[0]].at))}.${s.points_since?` ${s.points_since} stat points earned since then.`:''}</p>`:'';
+  const tiles=`<div class="tiles">${st.map(k=>`<button class="tile" data-st="${k}"><span>${k}</span><b>${s.stats[k].value}</b><em>${POOL[k]&&s.stats[POOL[k]]?`${n(s.stats[POOL[k]].value)} ${POOL[k].toLowerCase()}`:''}</em></button>`).join('')}</div>${note}`;
+  const card=k=>`<button class="card" data-sk="${ix(k)}"><em><b>${k.lvl[1]}</b><small>${ord(k.lvl[0])} tier${full(k)?', full':''}</small></em><span>${esc(k.name)}${isNew(k)}</span></button>`;
+  const both=slot=>['Active','Passive'].map(x=>{const g=grp(slot,x);return g.length?`<p class="hint">${x}</p><div class="two">${g.map(card).join('')}</div>`:''}).join('');
+  const tabs=['stats',...s.classes.map(c=>'c'+c.slot),'gen','kills'];if(!tabs.includes(sec))sec='stats';
+    const c=s.classes.find(c=>'c'+c.slot==sec);
+    return`<div class="hero${pic?'':' no'}">${pic?`<img src="/faces/${pic}.webp" alt="Portrait of ${esc(s.name)}">`:''}<div><h1>${esc(s.name)}</h1><span>${as}</span></div></div>
+     <div class="mtabs">${s.classes.map(c=>`<button data-slot="${c.slot}" data-sec="c${c.slot}" aria-pressed="${sec=='c'+c.slot}"><b>${c.lvl}</b>${esc(c.name)}</button>`).join('')}${[['stats','Stats',''],['gen','General',grp(0).length],['kills','Kills',s.kills.reduce((a,x)=>a+x.n,0)]].map(([k,l,m])=>`<button data-sec="${k}" aria-pressed="${sec==k}">${l}${m?`<small>${m}</small>`:''}</button>`).join('')}</div>`+
+     (c?`<section data-slot="${c.slot}">${both(c.slot)}<div class="quick"><button class="chip" data-cl="${s.classes.indexOf(c)}">Level history and class details</button></div></section>`:sec=='gen'?`${grp(0).length>12?'<input class="find" id="find" placeholder="Filter general skills" aria-label="Filter general skills" style="margin:0 0 10px">':''}<div class="two">${grp(0).map(card).join('')}</div>`:sec=='kills'?kills:tiles)}
+
+async function vSheet(){
+  sheet=sheet||await get('sheet');const s=sheet;ppl=ppl||await get('people').catch(()=>null);
+  if(!s.skills?.length&&!s.classes?.length){pane('sheet').innerHTML='<p class="empty">Nothing on the character sheet yet. It fills in as you listen.</p>';return}
+  const st=['Vitality','Endurance','Strength','Dexterity','Intelligence','Wisdom'].filter(k=>s.stats[k]);
+  const grp=(slot,t)=>s.skills.filter(k=>(k.slot||0)==slot&&(!t||(k.type||'')==t));
+  const kl=s.kills.filter(x=>x.lvl&&!x.lvl.includes('?')).map(x=>({...x,l:+x.lvl.replace(/,/g,'')})).sort((a,b)=>b.l-a.l).slice(0,8).map(x=>`<div class="kill"><div>${esc(x.name)}${x.group?' <span>with her group</span>':''}<br><span>${esc(at(x.at))}</span></div><b>${x.l}</b></div>`).join('');
+  pane('sheet').innerHTML=layout(s,st,grp,kl);
+  if($('#find'))$('#find').oninput=e=>{const q=e.target.value.toLowerCase();document.querySelectorAll('#p-sheet .card').forEach(b=>b.style.display=b.textContent.toLowerCase().includes(q)?'':'none')};
+}
+let trail=[]; // pop-ups under the current one
+const open=(h,slot,deeper)=>{const d=$('#dlg');
+  if(deeper&&d.open)trail.push({n:[...$('#dl').childNodes],slot:$('#dl').dataset.slot,shown:was,top:d.scrollTop});else trail=[];
+  $('#dl').innerHTML=h;$('#dl').dataset.slot=slot??'';
+  if(trail.length)$('#dl header').insertAdjacentHTML('afterbegin','<button class="bk" data-back aria-label="Back">‹</button>');
+  link($('#dl'));if(!d.open)d.showModal();d.scrollTop=0};
+function back(){const p=trail.pop();$('#dl').replaceChildren(...p.n);$('#dl').dataset.slot=p.slot;shown=p.shown;$('#dlg').scrollTop=p.top}
+let was; // what was shown when a name was tapped
+const head=t=>`<header><h1>${esc(t)}</h1><button data-close aria-label="Close">×</button></header>`;
+const stages=t=>esc(t).replace(/^(\d(?:st|nd|rd|th) stage):\s*/gm,'<b>$1</b>');
+$('#dlg').onclick=e=>{pick(e);const gr=e.target.closest('[data-grow]');if(gr)return grow(gr);if(e.target.closest('[data-back]'))return back();const w=e.target.closest('[data-term]');if(w)return look_up(w.dataset.term);const o1=e.target.closest('[data-one]');if(o1){was=null;return entry(terms.get(o1.dataset.n)[o1.dataset.one],o1.dataset.n)}if(e.target==$('#dlg')||e.target.closest('[data-close]'))$('#dlg').close();const a=e.target.closest('[data-ask]');if(a){$('#dlg').close();go(a.dataset.ask)}};
+let shown; // what the pop-up is showing, so a swipe can move to its neighbour
+$('#main').onclick=e=>{
+  const tw=e.target.closest('[data-term]');if(tw){look_up(tw.dataset.term);return}
+  const br=e.target.closest('[data-brush]');if(br){brush=localStorage.brush=br.dataset.brush;return vPeople()}
+  const ar=e.target.closest('[data-art]');if(ar){art=localStorage.art=ar.dataset.art;return vPeople()}
+  const sc=e.target.closest('[data-sec]');if(sc){sec=localStorage.sec=sc.dataset.sec;return vSheet()}
+  const t=e.target,k=t.closest('[data-sk]'),c=t.closest('[data-cl]'),s=t.closest('[data-st]'),m=t.closest('[data-mode]'),a=t.closest('[data-ask]'),p=t.closest('[data-pp]'),z=t.closest('[data-cite]'),r=t.closest('[data-re]');shown=k||c||s||p;
+  if(k){const x=sheet.skills[k.dataset.sk],d=x.desc.at(-1);
+    open(head(x.name)+`<div class="lv">${x.lvl[0]>1?ord(x.lvl[0])+' tier, ':''}level ${x.lvl[1]}</div>`+
+     (d?`<div class="txt">${stages(d.text)}</div>`:'<p class="hint">The book hasn’t read out a description of this skill yet.</p>')+
+     (x.history.length>1?chart(x.history,steps,500,90,1):'')+
+     `<dl><dt>Type</dt><dd>${esc(x.type||'General')}${d?.category?`, ${esc(d.category)}`:''}</dd><dt>Gained</dt><dd>${esc(full(x.gained))}</dd>${x.at?`<dt>Last level</dt><dd>${esc(full(x.at))}</dd>`:''}${x.was.length?`<dt>Was</dt><dd>${esc(x.was.join(' → '))}</dd>`:''}${d?`<dt>Text from</dt><dd>${esc(full(d.at))}</dd>`:''}</dl>`+
+     x.desc.slice(0,-1).reverse().map(o=>`<details><summary>Earlier version, ${esc(at(o.at))}</summary><div class="txt">${stages(o.text)}</div></details>`).join('')+
+     `<div class="row"><button class="chip" data-ask="How has she used ${esc(x.name)} recently?">How has she used it?</button></div>`,x.slot)}
+  else if(c){const x=sheet.classes[c.dataset.cl],o=sheet.options.filter(o=>o.from==x.name||x.was.includes(o.from)).filter(o=>o.name!=x.name&&!x.was.includes(o.name));
+    open(head(x.name)+`<div class="lv">Level ${x.lvl}</div><p class="gain">${gain(x)}</p><h2>Levels gained per chapter${S.multi?`, book ${S.book.pos}`:''}</h2>${bars([x],90,1)}${axis()}<p class="pick gain" id="pick" aria-live="polite">Tap a bar to see its chapter</p>${miles(x)}${x.text?`<h2>Description</h2><div class="txt">${esc(x.text)}</div>`:''}<dl>${x.was.length?`<dt>Was</dt><dd>${esc(x.was.join(' → '))}</dd>`:''}<dt>First shown</dt><dd>${esc(full(x.gained))}</dd><dt>Last level</dt><dd>${esc(full(x.at))}</dd></dl>`+
+     (o.length?`<details><summary>Evolutions offered but not taken so far (${o.length})</summary>${o.map(y=>`<div class="txt"><b>${esc(y.name)}</b>${esc(y.text)}</div>`).join('')}</details>`:''),x.slot)}
+  else if(s){const x=sheet.stats[s.dataset.st];open(head(s.dataset.st)+`<div class="lv">${x.value}</div>${chart(x.history,v=>v,500,90,1)}<dl>${x.history.slice(-8).reverse().map(p=>`<dt>${p[1]}</dt><dd>${esc(full(p[0]))}</dd>`).join('')}</dl>`)}
+  else if(m)ask(m.textContent,m.dataset.mode);
+  else if(a)go(a.dataset.ask);
+  else if(z){const x=chat[z.dataset.m].src.find(y=>y.n==z.dataset.cite);if(x)open(head(at([x.b,x.c,x.t]))+`<p class="hint">${x.note?"AI chapter note, ":""}book ${x.b}${timed(x.b)?`, ${hms(x.t)}`:''}</p><div class="txt">${esc(x.text)}</div>`)}
+  else if(r&&!busy){const x=chat[r.dataset.re];ask(x.q,x.mode,'claude')}
+  else if(p)person(ppl.people[p.dataset.pp]);
+};
+/* names in any text: people, places, things, and words the glossary hasn't covered */
+let terms,rx;
+const LINKED='.txt,.st p,.a,.pick';
+async function loadTerms(){
+  const [g,p]=await Promise.all([get('terms'),get('people')]);ppl=p;terms=new Map();
+  const add=(n,v)=>{if(n.length<3||g.hero.includes(n.toLowerCase()))return;const l=terms.get(n)||[];if(!l.some(o=>o.x&&o.x==v.x))l.push(v);terms.set(n,l)};
+  for(const x of p.people){if(x.aka.concat(x.name).some(n=>g.hero.includes(n.toLowerCase())))continue;[x.name,...x.aka].forEach(n=>add(n,{person:1,x}))}
+  for(const x of g.things)for(const n of new Set([x.name,...x.aka]))for(const f of new Set([n,n[0].toUpperCase()+n.slice(1),n+'s',n[0].toUpperCase()+n.slice(1)+'s']))add(f,{x});
+  if(sheet)[...sheet.skills].forEach((k,i)=>{if(k.name.includes(' '))add(k.name,{skill:i,x:k})});
+  g.names.forEach(n=>{if(!terms.has(n))add(n,{word:n})});
+  const l=[...terms.keys()].sort((a,b)=>b.length-a.length).map(n=>n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'));
+  rx=l.length?new RegExp(`(?<![\\p{L}\\d-])(?:${l.join('|')})(?![\\p{L}\\d-])`,'gu'):null;
+}
+function link(root){ // each name once per paragraph, and not inside its own entry
+  if(!rx)return;const own=root.id=='dl'?root.querySelector('h1')?.textContent:'';
+  root.querySelectorAll(LINKED).forEach(el=>{
+    if(el.dataset.linked)return;el.dataset.linked=1;const seen=new Set();
+    const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT),nodes=[];while(w.nextNode())if(!w.currentNode.parentElement.closest('button,.tm'))nodes.push(w.currentNode);
+    for(const n of nodes){const t=n.data,f=document.createDocumentFragment();let i=0;
+      for(const m of t.matchAll(rx)){const l=terms.get(m[0]),id=l[0].x||m[0];if(seen.has(id)||m[0]==own||l.some(o=>o.x&&o.x.name==own))continue;seen.add(id);
+        f.append(t.slice(i,m.index));const a=document.createElement('span');a.className='tm';a.dataset.term=m[0];a.tabIndex=0;a.setAttribute('role','button');a.textContent=m[0];f.append(a);i=m.index+m[0].length}
+      if(i){f.append(t.slice(i));n.replaceWith(f)}}
+  })}
+const kinds={place:'Place',group:'Group',creature:'Creature',item:'Item',magic:'Magic',other:'Term'};
+function look_up(n){
+  const l=terms.get(n)||[{word:n}];was=shown;shown=null;
+  if(l.length>1)return open(head(n)+'<p class="hint">Which one?</p>'+l.map((o,i)=>`<button class="pp" data-one="${i}" data-n="${esc(n)}"><b>${esc(o.x.name)}</b><span>${esc(o.x.who||'Skill')}</span></button>`).join(''),'',true);
+  entry(l[0],n)}
+function entry(o,n){
+  if(o.person)return person(o.x,true);
+  if(o.skill!=null){const x=o.x,d=x.desc.at(-1);return open(head(x.name)+`<div class="lv">${x.lvl[0]>1?ord(x.lvl[0])+' tier, ':''}level ${x.lvl[1]}</div>${d?`<div class="txt">${stages(d.text)}</div>`:'<p class="hint">The book hasn’t read out a description of this skill yet.</p>'}`,x.slot,true)}
+  if(o.word)return ask_here(o.word);
+  const x=o.x,also=x.aka.filter(a=>a.toLowerCase()!=x.name.toLowerCase()&&a.toLowerCase()!=x.name.toLowerCase()+'s');
+  open(head(x.name)+`<p class="hint">${kinds[x.kind]||'Term'}${also.length?`, also ${esc(also.join(', '))}`:''}</p><div class="txt">${esc(x.bio)}</div><h2>Chapter by chapter</h2>${x.log.slice().reverse().map(l=>`<div class="st"><h3><small>${esc(at(l.at))}</small></h3><p>${esc(l.did)}</p></div>`).join('')}<div class="row"><button class="chip" data-ask="What is ${esc(x.name)}?">Ask about ${esc(x.name)}</button></div>`,'',true)}
+const quick={};
+async function ask_here(w){ // no entry yet: answer it right here
+  open(head(w)+`<div class="txt wait" id="qa">Looking through what you’ve heard</div><div class="row"><button class="chip" data-ask="Who or what is ${esc(w)}?">Ask more about ${esc(w)}</button></div>`,'',true);
+  const el=$('#qa'),k=w+qs();el.dataset.linked='';
+  const put=t=>{el.classList.remove('wait');el.textContent=t.replace(/\s*\[\d+(?:\s*,\s*\d+)*\]/g,'')};
+  const fin=t=>{put(t);el.removeAttribute('data-linked');link({id:'dl',querySelector:()=>({textContent:w}),querySelectorAll:()=>[el]})};
+  if(quick[k])return fin(quick[k]);
+  try{const r=await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q:`Who or what is ${w}? Answer in 1 to 3 sentences.`,engine:$('#eng').value,book:sel.book,t:sel.t,history:[]})});
+    if(!r.ok)throw Error((await r.json()).error);let t='';
+    for(const p of (await r.text()).split('\n\n'))if(p.startsWith('data: ')){const d=JSON.parse(p.slice(6));if(d.error)throw Error(d.error);t+=d.t||''}
+    fin(quick[k]=t)}catch(e){put(e.message)}}
+function person(x,deeper){const row=l=>`<div class="st"><h3><small>${esc(at(l.at))}</small></h3><p>${esc(l.did)}</p></div>`,f=x.log.filter(l=>l.here).reverse(),o=x.log.filter(l=>!l.here).reverse();
+    open(head(x.name)+(x.aka.length?`<p class="hint">Also ${esc(x.aka.join(', '))}</p>`:'')+(art=='off'?'':x.growth?.length?grown(x):x.face?`<img class="big" src="/faces/${x.face}-${art}-${brush}.webp" alt="Portrait of ${esc(x.name)}" width="768" height="768">`:'')+`<div class="txt">${esc(x.bio)}</div>`+(f.length?`<h2>Chapter by chapter</h2>${f.map(row).join('')}`:'')+
+     (o.length?`<details${f.length?'':' open'}><summary>Only mentioned (${o.length})</summary>${o.map(row).join('')}</details>`:'')+`<div class="row"><button class="chip" data-ask="Who is ${esc(x.name)}?">Ask about ${esc(x.name)}</button></div>`,'',deeper)}
+const go=q=>{show('ask');ask(q)};
+
+async function vAsk(){draw()}
+function draw(){
+  let h=chat.length?'':`<p class="empty">${plain?`Answers use only the chapters you’ve finished${S.chap==null?', and that is none yet':`, up to ${esc(at([S.book.pos,S.chap]))}`}.`:`Answers use only what you’ve heard up to ${hms(S.cut)}.`} Rough spelling is fine for names.</p>`;
+  h+=chat.map((m,i)=>{const cites=t=>esc(t).replace(/\s*\[(\d+(?:\s*,\s*\d+)*)\]/g,(_,n)=>n.split(',').map(x=>m.src.some(s=>s.n==+x)?`<button class="cite" data-m="${i}" data-cite="${+x}" aria-label="Show source ${+x}">${+x}</button>`:'').join(''));
+    return`<div class="q">${esc(m.q)}</div>${m.fixed?`<div class="meta">${Object.entries(m.fixed).map(([a,b])=>`Read “${esc(a)}” as ${esc(b)}`).join(', ')}</div>`:''}
+    <div class="a${m.a||m.err?'':' wait'}">${m.a?cites(m.a):m.err?'':m.wait?`Waiting for ${esc(m.model)}. A first answer can take a minute or two`:'Looking through what you’ve heard'}</div>${m.err?`<div class="a err">${esc(m.err)}</div>`:''}
+    ${m.done?`<div class="meta"><span>${m.engine=='claude'?'Claude':esc(m.model||'Local AI')}, ${m.secs}s</span>${m.engine!='claude'&&S.settings.has_key?`<button data-re="${i}">Ask Claude instead</button>`:''}</div>`:''}`}).join('');
+  h+=`<div class="quick"><button class="chip" data-mode="catchup">Catch me up</button><button class="chip" data-mode="last15">${plain?'The last chapter':'Last 15 minutes'}</button></div>`;
+  pane('ask').innerHTML=h;if(!busy)link(pane('ask'));
+}
+async function ask(q,mode,engine){
+  if(busy||!q.trim())return;busy=true;$('#go').disabled=true;
+  const m={q,mode,a:'',src:[],t0:Date.now()};
+  const history=chat.filter(x=>x.a&&x.done&&!x.mode).slice(-2).map(x=>({q:x.q,a:x.a}));chat.push(m);draw();scrollTo(0,document.body.scrollHeight);
+  try{
+    const r=await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q,mode,engine:engine||$('#eng').value,book:sel.book,t:sel.t,history})});
+    if(!r.ok)throw Error((await r.json()).error);
+    const rd=r.body.getReader(),de=new TextDecoder();let buf='';
+    for(;;){const{done,value}=await rd.read();if(done)break;buf+=de.decode(value,{stream:true});let i;
+      while((i=buf.indexOf('\n\n'))>=0){const d=JSON.parse(buf.slice(6,i));buf=buf.slice(i+2);
+        if(d.sources){m.src=d.sources;m.engine=d.engine;m.model=d.model;if(Object.keys(d.fixed||{}).length)m.fixed=d.fixed}
+        if(d.wait)m.wait=1;if(d.t)m.a+=d.t;if(d.error)m.err=d.error;if(d.done)m.done=true;draw()}}
+    if(!m.done&&!m.err)m.err='The answer was cut off. Try again.';
+  }catch(e){m.err=e.message}
+  m.secs=Math.round((Date.now()-m.t0)/1000);busy=false;$('#go').disabled=false;draw();
+}
+$('#form').onsubmit=e=>{e.preventDefault();const q=$('#ask').value;if(!busy){$('#ask').value='';ask(q)}};
+$('#eng').onchange=()=>$('#eng').dataset.set=1;
+
+var ppl;
+/* one picture per change of look, newest first shown */
+const cap=g=>`<b>${esc(g.label)}</b>, ${esc(at(g.at))}`;
+const grown=x=>{const g=x.growth,n=g.length-1;return`<img class="big" id="gb" src="/faces/${g[n].file}.webp" alt="Portrait of ${esc(x.name)}"><p class="hint" id="gc" aria-live="polite">${cap(g[n])}</p>${n?`<div class="grow" role="group" aria-label="Look so far">${g.map((y,i)=>`<button data-grow="${i}" data-who="${esc(x.name)}" aria-pressed="${i==n}" aria-label="${esc(y.label)}"><img src="/faces/${y.file}-s.webp" alt=""></button>`).join('')}</div>`:''}`};
+function grow(b){const g=ppl.people.find(p=>p.name==b.dataset.who).growth[b.dataset.grow];$('#gb').src=`/faces/${g.file}.webp`;$('#gc').innerHTML=cap(g);b.parentElement.querySelectorAll('button').forEach(o=>o.setAttribute('aria-pressed',o==b))}
+/* portraits, three art styles on trial */
+var art=localStorage.art||'a',brush=localStorage.brush||'klein';
+const brushes=['klein'];
+const small=p=>p.growth?.length?p.growth.at(-1).file+'-s':p.face?`${p.face}-${art}-${brush}-s`:'';   // newest finished-chapter picture first
+const face=p=>art=='off'?'':`<span class="face${small(p)?' has':''}" data-i="${esc(p.name[0])}">${small(p)?`<img src="/faces/${small(p)}.webp" alt="" loading="lazy">`:''}</span>`;
+const artbar=()=>ppl.people.some(small)?`<div class="try"><span>Portraits</span>${[['a','On'],['off','Off']].map(([x,l])=>`<button data-art="${x}" aria-pressed="${(x=='off')==(art=='off')}">${l}</button>`).join('')}</div>`:'';
+const pending=()=>S.prep.done<S.prep.total?`<p class="hint">Chapter notes are still being written: ${S.prep.done} of ${S.prep.total} ${plain?'finished':'heard'} chapters are ready.</p>`:'';
+async function vPeople(){ppl=await get('people');
+  let h=pending()+artbar();
+  if(ppl.fresh.length)h+=`<h2>${plain?'In the chapter you just finished':'In the current chapter'}</h2><div class="quick" style="margin-top:0">${ppl.fresh.map(f=>`<button class="chip" data-ask="Who or what is ${esc(f.name)}?">${esc(f.name)}</button>`).join('')}</div>`;
+  h+=ppl.people.length?`<input class="find" id="pf" placeholder="Find someone" aria-label="Find someone"><div id="pl">${ppl.people.map((p,i)=>`<button class="pp${art=='off'?'':' f'}" data-pp="${i}">${face(p)}<div><b>${esc(p.name)}</b><span>${esc(p.who)}</span><span>${p.met?'Last seen':'Mentioned'} in ${esc(at(p.seen))}</span></div></button>`).join('')}</div>`:'<p class="empty">No one here yet. People appear once a chapter you’ve finished has notes.</p>';
+  pane('people').innerHTML=h;if($('#pf'))$('#pf').oninput=e=>{const q=e.target.value.toLowerCase();document.querySelectorAll('.pp').forEach(b=>b.style.display=b.textContent.toLowerCase().includes(q)?'':'none')};
+}
+async function vStory(){const s=await get('story');
+  pane('story').innerHTML=pending()+(s.length?s.slice().reverse().map(x=>`<div class="st"><h3>${esc(at(x.at))} <small>${clock(x.at)}</small></h3><p>${esc(x.summary)}</p></div>`).join(''):'<p class="empty">Chapter summaries show up here once you’ve finished a chapter.</p>');link(pane('story'))}
+
+$('#where').onclick=()=>S?.book?choose(S.book.id):S&&add();
+const options=id=>S.books.map(b=>`<option value="${b.id}"${b.id==id?' selected':''}>${esc(named(b))}</option>`).join('');
+const post=async(u,d)=>{const r=await fetch('/api/'+u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)}),j=await r.json();if(!r.ok)throw Error(j.error);return j};
+function choose(id){S.books.find(b=>b.id==id).source=='epub'?chapterPlace(id):timePlace(id)}
+async function chapterPlace(id){shown=null; // no audio: the last finished chapter is the place, kept until you change it
+  const d=await(await fetch('/api/place?book='+id)).json(),n=d.chapters.length;
+  open(head('Your place')+`<label for="pb">Book</label><select id="pb">${options(id)}</select><label for="pc">Last chapter you finished</label><select id="pc"><option value="0">None yet</option>${d.chapters.map((t,i)=>`<option value="${i+1}">${esc(t)}</option>`).join('')}</select><p class="hint" id="pw"></p><div class="row"><button class="go" id="ps">Use this place</button>${d.done<n?'<button class="chip" id="pn">Finished one more chapter</button>':''}<button class="chip" id="pa">Add a book</button><button class="chip" id="px">Remove this book</button></div><p class="hint warn" id="pe" role="alert"></p>`);
+  const up=()=>{const k=+$('#pc').value;$('#pw').textContent=(k?`${k} of ${n}. `:'')+'Only finished chapters are shown. Names of later chapters are hidden, because they can be spoilers.'},go=async(u,b)=>{try{await post(u,b);sel={};chat=u=='remove'?[]:chat;$('#dlg').close();load()}catch(e){$('#pe').textContent=e.message}};
+  $('#pc').value=d.done;$('#pc').onchange=up;up();$('#pb').onchange=()=>choose($('#pb').value);$('#pa').onclick=add;
+  $('#ps').onclick=()=>go('place',{book:id,done:+$('#pc').value});if($('#pn'))$('#pn').onclick=()=>go('place',{book:id,done:d.done+1});
+  $('#px').onclick=e=>{if(e.target.dataset.sure)return go('remove',{book:id});e.target.dataset.sure=1;e.target.classList.add('warn');e.target.textContent='Remove it and its notes for good?'};
+}
+function add(){shown=null;let f;
+  open(head('Add a book')+`<p class="hint">An EPUB without copy protection. It has no audio, so you set your place by chapter.</p><label for="ef">EPUB file</label><input type="file" id="ef" accept=".epub,application/epub+zip"><div id="em" hidden><label for="et">Title</label><input id="et"><label for="es">Series</label><input id="es" list="el"><datalist id="el">${[...new Set(S.books.map(b=>b.series))].map(s=>`<option value="${esc(s)}">`).join('')}</datalist><label for="en">Number in the series</label><input id="en" type="number" min="0" step="any"></div><p class="hint" id="ei" role="status"></p><div class="row"><button class="go" id="eg" disabled>Add</button></div>`);
+  const send=async q=>{const r=await fetch('/api/epub?'+new URLSearchParams(q),{method:'POST',headers:{'Content-Type':'application/epub+zip'},body:f}),d=await r.json();if(!r.ok)throw Error(d.error);return d},say=(t,bad)=>{$('#ei').className=bad?'hint warn':'hint';$('#ei').textContent=t};
+  $('#ef').onchange=async()=>{f=$('#ef').files[0];$('#em').hidden=true;$('#eg').disabled=true;if(!f)return say('');say('Reading the book');try{const d=await send({look:1});$('#et').value=d.title;$('#es').value=d.series||d.title;$('#en').value=d.pos;$('#em').hidden=false;$('#eg').disabled=false;say(`Found ${d.chapters} chapter${d.chapters==1?'':'s'}.`)}catch(e){say(e.message,1)}};
+  $('#eg').onclick=async()=>{$('#eg').disabled=true;say('Adding the book');try{const d=await send({title:$('#et').value,series:$('#es').value,pos:$('#en').value});sel={};chat=[];await load();choose(d.book)}catch(e){say(e.message,1);$('#eg').disabled=false}};
+}
+function none(){ // nothing imported yet
+  $('#where').innerHTML='<b>Compendium</b><span>No books yet</span>';$('#nav').innerHTML='';$('#bar').hidden=true;for(const t of Object.keys(views))pane(t).hidden=t!='story';
+  pane('story').innerHTML=`<p class="empty">Add a book to start. Compendium only shows you what comes before your place in it.</p><button class="go" id="first">Add a book</button>`;$('#first').onclick=add}
+function timePlace(id){shown=null;
+  const same0=id==S.book.id,b=options(id);
+  open(head('Your place')+`<label for="pb">Book</label><select id="pb">${b}</select><label for="pt">Heard up to <span id="pv"></span></label><input type="range" id="pt" min="0" step="15"><p class="hint" id="pw"></p><div class="row"><button class="go" id="ps">Use this place</button><button class="chip" id="pl2">Follow ${S.sources[0]||'my place'}</button><button class="chip" id="pa">Add a book</button></div>`);
+  const dur=()=>S.books.find(x=>x.id==$('#pb').value).duration;
+  const up=()=>{$('#pv').textContent=hms($('#pt').value);const same=$('#pb').value==S.live.book,a=!same||+$('#pt').value>S.live.t+30;$('#pw').className=a?'hint warn':'hint';$('#pw').textContent=a?(same?'This is past where you’ve listened, so it can show spoilers.':'This isn’t the book you’re listening to, so it can show spoilers.'):'Nothing after this point is shown.'};
+  $('#pt').max=Math.round(dur());$('#pt').value=same0?Math.round(S.cut):id==S.live.book?S.live.t:0;$('#pb').onchange=()=>choose($('#pb').value);$('#pa').onclick=add;$('#pt').oninput=up;up();
+  $('#ps').onclick=()=>{sel={book:$('#pb').value,t:+$('#pt').value};$('#dlg').close();load()};
+  $('#pl2').onclick=()=>{sel={};$('#dlg').close();load()};
+}
+$('#gear').onclick=()=>{if(!S)return;shown=null;const s=S.settings;
+  open(head('Settings')+`<label for="se">AI for answers and chapter notes</label><select id="se"><option value="local">Local AI (free, private)</option><option value="claude">Claude (sends book excerpts, uses API credit)</option></select>
+  <label for="sm">Claude model for answers and checking notes</label><select id="sm">${Object.entries(S.claude).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
+  <label for="sl">Local model</label><select id="sl">${S.local.map(m=>`<option value="${esc(m.id)}">${esc(m.id)}${m.gb?` (${m.gb} GB)`:''}</option>`).join('')}</select>
+  <p class="hint">The first answer after a switch or a long break is slow while the model loads.</p>
+  <label for="sk">Claude API key</label><input id="sk" type="password" autocomplete="off" placeholder="${s.has_key?'Saved. Paste a new one to replace it':'Paste a key to turn Claude on'}">
+  <label class="c"><input type="checkbox" id="sr"${s.earlier_read?' checked':''}> <span>I’ve read all earlier books in a series, even if ${S.sources[0]||'their place here'} doesn’t say so</span></label>
+  <p class="hint">Chapter notes: ${S.prep.done} of ${S.prep.total} ${plain?'finished':'heard'} chapters ready.${S.prep.state=='working'?` Working on ${esc(S.prep.what)}.`:''}</p>${S.warning?`<p class="hint warn">${esc(S.warning)}</p>`:''}<div class="row"><button class="go" id="sv">Save</button></div>`);
+  $('#se').value=s.engine;$('#sm').value=s.claude_model;$('#sl').value=s.local_model;
+  $('#sv').onclick=async()=>{const r=await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({engine:$('#se').value,claude_model:$('#sm').value,...($('#sl').value?{local_model:$('#sl').value}:{}),earlier_read:$('#sr').checked,key:$('#sk').value})});if(r.ok){delete $('#eng').dataset.set;$('#dlg').close();load()}};
+};
+/* swipes. The outer 24px are left to Android's own back gesture. */
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const slide=(el,to,ms,ease='cubic-bezier(.2,.8,.2,1)')=>{el.style.transition=calm||!ms?'none':`transform ${ms}ms ${ease}`;el.style.transform=to};
+// h: start(), x(dx), xEnd(dir or 0), y(dy), yEnd(close?)
+function swipe(el,h){
+  let x0,y0,axis='off',dx=0,dy=0,v=0,px,pt;
+  el.addEventListener('touchstart',e=>{const t=e.touches[0];
+    if(axis=='x')h.xEnd(0);else if(axis=='y')h.yEnd(false);
+    axis=e.touches.length>1||t.clientX<24||t.clientX>innerWidth-24||e.target.closest('input,select')?'off':'';x0=px=t.clientX;y0=t.clientY;pt=e.timeStamp;dx=dy=v=0},{passive:true});
+  el.addEventListener('touchmove',e=>{
+    if(axis=='off')return;const t=e.touches[0];dx=t.clientX-x0;dy=t.clientY-y0;
+    if(!axis){if(Math.hypot(dx,dy)<10)return;axis=Math.abs(dx)>Math.abs(dy)*1.3?'x':h.y&&dy>0&&el.scrollTop<=0?'y':'off';if(axis=='off')return;if(axis=='x')h.start?.();x0+=axis=='x'?dx:0;dx=0}
+    if(e.cancelable)e.preventDefault();
+    if(e.timeStamp>pt){v=.6*(t.clientX-px)/(e.timeStamp-pt)+.4*v;px=t.clientX;pt=e.timeStamp}
+    axis=='x'?h.x(dx):h.y(Math.max(0,dy));
+  },{passive:false});
+  const end=e=>{const a=axis;axis='off';const ok=e.type=='touchend';
+    if(e.timeStamp-pt>80)v=0; // finger rested before letting go
+    if(a=='x')h.xEnd(ok&&(Math.abs(dx)>innerWidth*.35||Math.abs(v)>.35&&Math.abs(dx)>20&&v*dx>0)?(dx<0?1:-1):0);
+    if(a=='y')h.yEnd(ok&&dy>90)};
+  el.addEventListener('touchend',end);el.addEventListener('touchcancel',end);
+}
+/* tabs: the next page rides in beside the current one, at the spot you left it */
+let settle; // finishes a slide that is still running
+const near=d=>{const l=tabs();return l[l.indexOf(tab)+d]};
+function beside(d){const t=near(d);if(!t)return;const p=pane(t),c=pane(tab);
+  if(!p.classList.contains('beside')){p.hidden=false;p.classList.add('beside');p.style.width=c.offsetWidth+'px';p.style.top=scrollY-spot(t)+'px'}return p}
+function tidy(){for(const t of Object.keys(views)){const p=pane(t);p.classList.remove('beside');p.style.cssText='';p.hidden=t!=tab}}
+swipe($('#main'),{
+  start(){settle?.()},
+  x(dx){const d=dx<0?1:-1,p=beside(d),o=near(-d);if(o)pane(o).hidden=true,pane(o).classList.remove('beside');
+    if(!p)dx/=4;slide(pane(tab),`translateX(${dx}px)`);if(p)slide(p,`translateX(${dx+d*innerWidth}px)`)},
+  xEnd(d){const c=pane(tab),t=d&&near(d),W=innerWidth;
+    for(const k of tabs()){const p=pane(k);if(p.classList.contains('beside')&&k!=t)slide(p,`translateX(${tabs().indexOf(k)>tabs().indexOf(tab)?W:-W}px)`,240)}
+    slide(c,t?`translateX(${-d*W}px)`:'translateX(0)',240);if(t){slide(pane(t),'translateX(0)',240);mark(t)}
+    const timer=setTimeout(()=>settle?.(),calm?0:250);
+    settle=()=>{clearTimeout(timer);settle=null;if(t)show(t);tidy()}}
+});
+/* pop-ups: sideways to the next one in the list, down to close */
+const next=d=>{if(!shown?.isConnected)return;const a=['data-sk','data-cl','data-st','data-pp'].find(a=>shown.hasAttribute(a)),l=[...document.querySelectorAll(`[${a}]`)].filter(b=>b.offsetParent);return l[l.indexOf(shown)+d]};
+swipe($('#dlg'),{
+  x(dx){slide($('#dl'),`translateX(${next(dx<0?1:-1)?dx:dx/4}px)`)},
+  xEnd(d){const n=d&&next(d),el=$('#dl'),W=$('#dlg').offsetWidth;if(!n)return slide(el,'none',200);
+    slide(el,`translateX(${-d*W}px)`,110,'ease-in');
+    setTimeout(()=>{if(!$('#dlg').open)return slide(el,'none');n.click();slide(el,`translateX(${d*W}px)`);el.offsetWidth;slide(el,'none',220)},calm?0:110)},
+  y(dy){slide($('#dlg'),`translateY(${dy}px)`)},
+  yEnd(c){const g=$('#dlg');if(!c)return slide(g,'none',200);slide(g,'translateY(100%)',160,'ease-in');setTimeout(()=>{g.close();slide(g,'')},calm?0:160)}
+});
+document.addEventListener('keydown',e=>{if((e.key=='Enter'||e.key==' ')&&e.target.matches?.('.tm')){e.preventDefault();e.target.click()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!busy&&!$('#dlg').open&&sel.t==null)load()});
+load();
+</script>
+</body>
+</html>
