@@ -11,7 +11,23 @@ Working name, early days, no release yet.
 - **The book's own lines** are shown under each answer, picked without AI, so a wrong answer is easy to spot.
 - **Character sheet** for LitRPG: made from what the book prints, without AI. Each series is one file in `app/series`: Azarinth Healer, The Primal Hunter, Hell Difficulty Tutorial, Defiance of the Fall, Welcome to the Multiverse, The Wandering Inn, He Who Fights with Monsters, Mage Tank, The Legend of Randidly Ghosthound, Threadbare and Dungeon Crawler Carl. Another series usually needs only a new file, no code: [SERIES.md](SERIES.md) explains how. Files of your own go in the folder `series` next to the database.
 
-Python standard library only. Copy `compose.example.yml` to `compose.yml`, make a `data` folder that user 1000 can write to, and start it. There is no login yet, so don't put it on the internet.
+Python standard library only. Copy `compose.example.yml` to `compose.yml`, make a `data` folder that user 1000 can write to, and start it. Open the page right after the first start: whoever opens it first picks the password.
+
+## Login
+
+The first time you open the page you pick a password, or "Use without a login". Settings > Login changes it later.
+
+- **No login**, picked before the first start: `LOGIN=none`. Everyone who can reach the page can then use it, so keep it on your own network.
+- **Single sign-on** with Pocket ID, Authentik, Keycloak or another OpenID Connect service. Make a client there with the callback address `https://your-address/oidc/callback` and set:
+  - `PUBLIC_URL`: the address you open Compendium at
+  - `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` (leave the secret out for a public client)
+  - `OIDC_USERS`: who may sign in, as user ids or e-mail addresses with commas between them. `*` is everyone the service lets through: fine when the client there is limited to a group, never with a service anyone can join, such as Google. An address only counts if the service says it is confirmed.
+  - `OIDC_NAME`: the name on the button, such as `Pocket ID`
+
+  You can set a password besides it. If something is missing, the site stays closed and the page says what.
+- **Forgot the password**: delete `login.json` in the data folder and open the page.
+
+A sign-in lasts until you haven't used it for 90 days. There is one library and one place in each book: everyone who signs in shares them. On the internet, put it behind a proxy with https.
 
 ## How spoilers are kept out
 
@@ -29,5 +45,5 @@ With Claude, up to six jobs run at the same time (`AT_ONCE`); people, and places
 
 ## Before the first release candidate
 
-- Character sheets for more series
-- A login
+- A license
+- A public repository

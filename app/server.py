@@ -6,9 +6,9 @@ import concurrent.futures, datetime, difflib, itertools, json, os, queue, re, sq
 from collections import Counter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-import ai, epub, ingest, quotes, sheet, tidy, timeline, trial
+import ai, auth, epub, ingest, quotes, sheet, tidy, timeline, trial
 
-for m in (ai, quotes, tidy, timeline, trial):
+for m in (ai, auth, quotes, tidy, timeline, trial):
     m.core = sys.modules[__name__]
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -1202,16 +1202,18 @@ def worker():
 def choices():
     """What the Settings page needs."""
     return {"settings": {**settings(), "has_key": bool(ai.key("claude")), "other_key": bool(ai.key("other"))}, "claude": ai.CLAUDE, "local": ai.local_models(),
-            "other": ai.other_models(), "ready": [e for e in ai.ENGINES if ai.ready(e)], "ollama": ai.OLLAMA, "trials": trial.results()}
+            "other": ai.other_models(), "ready": [e for e in ai.ENGINES if ai.ready(e)], "login": auth.state(), "ollama": ai.OLLAMA, "trials": trial.results()}
 
 
 class H(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+    timeout = 120
+    fresh = None        # a session that was given more time: its cookie too
 
     def log_message(self, *a):
         pass
 
-    def send(self, code, body, kind="application/json", keep=0):
+    def send(self, code, body, kind="application/json", keep=0, extra=()):
         if not isinstance(body, bytes):
             body = json.dumps(body, ensure_ascii=False).encode()
         self.send_response(code)
@@ -1219,6 +1221,13 @@ class H(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", f"private, max-age={keep}" if keep else "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "SAMEORIGIN")
+        self.send_header("Referrer-Policy", "same-origin")
+        for k, x in extra:
+            self.send_header(k, x)
+        if self.fresh:
+            self.send_header("Set-Cookie", auth.bake(self, auth.COOKIE, self.fresh, auth.DAYS * 86400))
+            self.fresh = None
         self.end_headers()
         self.wfile.write(body)
 
@@ -1226,6 +1235,15 @@ class H(BaseHTTPRequestHandler):
         u = urllib.parse.urlparse(self.path)
         a = {k: x[0] for k, x in urllib.parse.parse_qs(u.query).items()}
         try:
+            if not auth.allowed(self, u.path):
+                return self.send(302, b"", extra=[("Location", "/login")]) if u.path == "/" else self.send(401, {"error": "Sign in first."})
+            if u.path == "/login":
+                return self.send(200, open(os.path.join(HERE, "login.html"), "rb").read(), "text/html")
+            if u.path == "/api/login":
+                return self.send(200, auth.state(self))
+            if u.path.startswith("/oidc/"):
+                to, cookies = auth.get(self, u.path, a)
+                return self.send(302, b"", extra=[("Location", to), *(("Set-Cookie", c) for c in cookies)])
             if u.path == "/":
                 return self.send(200, open(os.path.join(HERE, "index.html"), "rb").read(), "text/html")
             if u.path == "/manifest.json":
@@ -1243,7 +1261,7 @@ class H(BaseHTTPRequestHandler):
             if u.path == "/api/trial":
                 return self.send(200, trial.state())
             if u.path == "/healthz":
-                return self.send(200, {"ok": True, "books": db().execute("select count(*) from book").fetchone()[0]})
+                return self.send(200, {"ok": bool(db().execute("select count(*) from book").fetchone())})
             if not u.path.startswith("/api/"):
                 return self.send(404, {"error": "not found"})
             if u.path == "/api/state" and not books():
@@ -1290,6 +1308,11 @@ class H(BaseHTTPRequestHandler):
     def do_POST(self):
         try:
             n = int(self.headers.get("Content-Length") or 0)
+            if n < 0 or not auth.allowed(self, self.path):
+                self.close_connection = True        # what was sent along isn't read
+                return self.send(401 if n >= 0 else 400, {"error": "Sign in first." if n >= 0 else "bad request"}, extra=[("Connection", "close")])
+            if self.path == "/api/login":
+                return self.login(n)
             if self.path.split("?")[0] == "/api/epub":
                 return self.epub(n)
             if n > 200_000 or "application/json" not in (self.headers.get("Content-Type") or ""):
@@ -1329,6 +1352,17 @@ class H(BaseHTTPRequestHandler):
         except Exception as e:
             traceback.print_exc()
             self.send(500, {"error": str(e)})
+
+    def login(self, n):
+        self.close_connection = True
+        if not 0 < n <= 5000 or "application/json" not in (self.headers.get("Content-Type") or ""):      # this type can't be sent by a form on another site
+            return self.send(400, {"error": "bad request"})
+        try:
+            d = json.loads(self.rfile.read(n))
+            r, c = auth.post(self, d if isinstance(d, dict) else {})
+            self.send(200, r, extra=[("Set-Cookie", c)] if c else [])
+        except auth.No as e:
+            self.send(403, {"error": str(e)})
 
     def epub(self, n):
         """An EPUB as the request body. look=1 only says what it is; otherwise it is imported."""
@@ -1452,4 +1486,5 @@ if __name__ == "__main__":
     threading.Thread(target=worker, daemon=True).start()
     import gemini
     gemini.start(sys.modules[__name__])
+    auth.hello()
     ThreadingHTTPServer(("0.0.0.0", 8200), H).serve_forever()

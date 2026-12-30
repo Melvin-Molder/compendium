@@ -11,6 +11,8 @@
 !/app/ingest.py
 !/app/epub.py
 !/app/ai.py
+!/app/auth.py
+!/app/login.html
 !/app/quotes.py
 !/app/tidy.py
 !/app/trial.py

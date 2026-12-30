@@ -6,12 +6,20 @@ services:
     user: "1000:1000"
     command: python /app/server.py
     ports:
-      - "8200:8200"                 # no login yet: keep it on your own network
+      - "8200:8200"                 # you pick a password on the first visit
     environment:
       - TZ=America/New_York
       - PYTHONUNBUFFERED=1
       - PYTHONDONTWRITEBYTECODE=1
       - OLLAMA_URL=http://192.0.2.10:11434     # the machine Ollama runs on; leave out without Ollama
+      # - LOGIN=none               # nobody has to sign in; only on your own network
+      # Optional: sign in with Pocket ID, Authentik, Keycloak... (see Login in README.md)
+      # - PUBLIC_URL=https://compendium.example.com
+      # - OIDC_ISSUER=https://auth.example.com
+      # - OIDC_CLIENT_ID=
+      # - OIDC_CLIENT_SECRET=
+      # - OIDC_USERS=you@example.com
+      # - OIDC_NAME=Pocket ID
       # - LOCAL_CONTEXT=32768      # tokens a local model may read at once
       # Optional, for audiobooks. Leave out what you don't have.
       # - ABS_URL=http://audiobookshelf:13378

@@ -42,6 +42,7 @@ create table if not exists place(book text primary key, done int, at int);
 create table if not exists wanted(book text primary key, at int);
 create table if not exists setting(k text primary key, v text);
 create table if not exists rules(book text primary key, stamp text);
+create table if not exists login(id text primary key, how text, sub text, email text, made int, seen int);
 """
 
 BLOCK = {"p", "div", "li", "h1", "h2", "h3", "h4", "h5", "h6", "tr", "td", "blockquote", "section", "br"}
