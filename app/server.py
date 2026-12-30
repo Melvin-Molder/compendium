@@ -668,10 +668,12 @@ tries = Counter()
 def work(a, what, schema, predict, text, claude=None, alone=False):
     """One chapter's job as JSON, and the model that did it. Claude first if it's picked (claude: its own way of asking), else or after that the
     AI that takes a schema (not with alone: then {}). A job that keeps getting broken replies is given up as {} after three tries, so it can't hold up the rest or cost money for ever."""
+    paid = False        # Claude did answer, but not with anything usable
     if a.claude:
         try:
             return claude()
         except Exception as e:
+            paid = not isinstance(e, ai.Down)
             print("claude", what, repr(e)[:200], flush=True)
             if not ai.spare(a) and isinstance(e, ai.Down):
                 raise
@@ -682,23 +684,27 @@ def work(a, what, schema, predict, text, claude=None, alone=False):
         if not b:
             raise ValueError("no usable reply")
         return b.json(text, schema, predict, ai.waiting), b.model
-    except (ValueError, KeyError, TypeError) as e:
+    except (ValueError, KeyError, TypeError, ai.Down) as e:
+        if isinstance(e, ai.Down) and not paid:
+            raise           # nobody could be reached: that costs nothing, so later again
         tries[what] += 1
         if tries[what] < 3:
-            raise
+            raise ValueError(str(e))        # only this chapter waits, not all the others
         print("gave up:", what, repr(e)[:200], flush=True)
         return {}, a.model
 
 
-def ask_json(text, models, effort="low", most=6000):
+def ask_json(text, models, effort="low", most=24000):
+    broken = False
     for i, m in enumerate(models):
         try:
-            out = "".join(ai.claude(m, [{"role": "user", "content": text}], predict=most, effort=effort))
+            out = "".join(ai.claude(m, [{"role": "user", "content": text}], predict=most, effort=effort, whole=True))
             return json.loads(out[out.index("{"):out.rindex("}") + 1]), m
         except Exception as e:
             print("claude", m, repr(e)[:200], flush=True)
+            broken = broken or not isinstance(e, ai.Down)
             if i == len(models) - 1:
-                raise
+                raise ValueError(str(e)) if broken else e       # one broken reply that was paid for makes it a try that counts
 
 
 def chapter_text(book, chap):
@@ -936,7 +942,7 @@ def write_edit(b, c):
         out, by = ask_json(EDIT_PROMPT.format(series=b["series"], hero=sheet.HERO.get(b["series"], ("the main character",))[0],
             entries="\n".join(line(i, k) + f" | {al[k]['bio']}" for i, k in enumerate(mine)),
             others="\n".join(line(i, k) for i, k in enumerate(keys) if i >= len(mine)) or "(nobody)",
-            text="\n\n".join(chapter_text(b["id"], i) for i in range(first, c["idx"] + 1))), [ai.for_books().model] * 2, most=12000)
+            text="\n\n".join(chapter_text(b["id"], i) for i in range(first, c["idx"] + 1))), [ai.for_books().model] * 2)
         ok = lambda i: isinstance(i, int) and 0 <= i < len(keys)
         gone = set()
         for x in out["people"]:
@@ -968,7 +974,7 @@ def write_bio(b, c):
         w = writers(a, b["id"])
         ask = (BIO_PROMPT if len(w) == 1 else BIO_PROMPT_2).format(text=chapter_text(b["id"], c["idx"]) if len(w) > 1 else "", series=b["series"], title=c["title"], hero=sheet.HERO.get(b["series"], ("the main character",))[0], known=known, summary=note["summary"],
                                                             chars="\n".join(f"- {x['name']}: {x['who']} {x['did']}" for x in chars))
-        out, by = work(a, f"people {b['id']} {c['idx']}", BIO_SCHEMA, 3500, ask, lambda: ask_json(ask, w, "low" if len(w) == 1 else "medium", 8000))
+        out, by = work(a, f"people {b['id']} {c['idx']}", BIO_SCHEMA, 3500, ask, lambda: ask_json(ask, w, "low" if len(w) == 1 else "medium"))
         out = out.get("people", [])
         did, used = {x["name"]: x["did"] for x in chars}, {}
         for x in out:

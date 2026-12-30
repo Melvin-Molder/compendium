@@ -238,8 +238,9 @@ def _events(r):
             yield json.loads(line[5:])
 
 
-def claude(model, messages, system=None, schema=None, predict=6000, effort="low"):
-    """Claude gets no schema: the prompts that need JSON say what it looks like."""
+def claude(model, messages, system=None, schema=None, predict=6000, effort="low", whole=False):
+    """Claude gets no schema: the prompts that need JSON say what it looks like. whole: a reply that is cut off is an error.
+    What it thinks first counts towards the limit too, so that is set wide; only what is used is paid for."""
     body = {"model": model, "max_tokens": max(predict, 6000), "stream": True, **({"system": system} if system else {}), "messages": messages, "output_config": {"effort": effort}}
     q = urllib.request.Request("https://api.anthropic.com/v1/messages", json.dumps(body).encode(),
                                {"Content-Type": "application/json", "x-api-key": key("claude"), "anthropic-version": "2023-06-01"})
@@ -249,6 +250,8 @@ def claude(model, messages, system=None, schema=None, predict=6000, effort="low"
                 yield d["delta"]["text"]
             elif d["type"] == "message_delta" and d["delta"].get("stop_reason") == "refusal":
                 yield "\n\nClaude declined to answer this one."
+            elif whole and d["type"] == "message_delta" and d["delta"].get("stop_reason") == "max_tokens":
+                raise ValueError("the reply was cut off")
             elif d["type"] == "error":
                 raise Down("Claude: " + d["error"].get("message", "error"))
 
