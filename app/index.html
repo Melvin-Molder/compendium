@@ -213,10 +213,14 @@ function visit(w){sel=w.live?{}:{book:w.book,visit:1};load()}
 $('#back').onclick=()=>{sel={};load()};
 let sec=localStorage.sec||'stats';
 const POOL={Vitality:'Health',Endurance:'Stamina',Wisdom:'Mana'};
-function layout(s,st,grp,kills){
+// the top of the sheet: also there while nothing is on it yet
+function hero(s){
   const pic=art=='off'?null:s.face;
   const img=pic?`/faces/${pic}.webp`:art!='off'&&s.cover;
-  const as=`As of ${esc(at([S.book.pos,S.chap,S.cut]))}`,ix=k=>s.skills.indexOf(k),n=x=>x.toLocaleString('en-US');
+  const as=`As of ${esc(at([S.book.pos,S.chap,S.cut]))}`;
+  return`<div class="hero${img?pic?'':' cover':' no'}">${img?`<img src="${img}" alt="${pic?`Portrait of ${esc(s.name)}`:`Cover of ${esc(named(S.book,', book '))}`}">`:''}<div><h1>${S.who.length>1?`<button data-who aria-label="${esc(s.name)}, show another character">${esc(s.name)}<i></i></button>`:esc(s.name)}</h1><button class="spot" data-spot aria-label="${as}. Change your place">${as}<u>Change</u></button></div></div>`}
+function layout(s,st,grp,kills){
+  const ix=k=>s.skills.indexOf(k),n=x=>x.toLocaleString('en-US');
   const isNew=k=>recent(k.gained)?'<span class="new">new</span>':'',full=k=>k.lvl[1]>=(k.lvl[0]>2?30:20);
   const note=st.length?`<p class="hint">Last read out in ${esc(at(s.stats[st[0]].at))}.${s.points_since?` ${s.points_since} ${s.style?'free':'stat'} points earned since then.`:''} The small numbers are the gain since the time before.</p>`:'';
   const up=k=>{const h=s.stats[k].history,d=h.length>1?h.at(-1)[1]-h.at(-2)[1]:0;return d>0?'+'+n(d):''};
@@ -232,13 +236,12 @@ function layout(s,st,grp,kills){
   const find='<input class="find" id="find" placeholder="Filter" aria-label="Filter this list" style="margin:0 0 14px">';
   const body={stats:()=>nums+facts,kills:()=>kills,gen:()=>(grp(0).length>12?find:'')+`<div class="two">${grp(0).map(card).join('')}</div>`,
     skills:()=>find+(s.groups?s.groups.map(([k,n])=>group(k,n)).join(''):s.classes.map((c,i)=>group(c.slot,c.name,`<button data-cl="${i}">Level history</button>`)).join('')+(s.style?'':group(0,'General')))};
-  return`<div class="hero${img?pic?'':' cover':' no'}">${img?`<img src="${img}" alt="${pic?`Portrait of ${esc(s.name)}`:`Cover of ${esc(named(S.book,', book '))}`}">`:''}<div><h1>${S.who.length>1?`<button data-who aria-label="${esc(s.name)}, show another character">${esc(s.name)}<i></i></button>`:esc(s.name)}</h1><button class="spot" data-spot aria-label="${as}. Change your place">${as}<u>Change</u></button></div></div>
-   <div class="levels">${s.classes.map((c,i)=>`<button data-slot="${c.slot}" ${s.groups?`data-cl="${i}"`:`data-go="${c.slot}"`}><b>${c.lvl}</b><span>${esc(c.name)}${c.label?`<small>${esc(c.label)}</small>`:''}</span></button>`).join('')}</div>
+  return hero(s)+`<div class="levels">${s.classes.map((c,i)=>`<button data-slot="${c.slot}" ${s.groups?`data-cl="${i}"`:`data-go="${c.slot}"`}><b>${c.lvl}</b><span>${esc(c.name)}${c.label?`<small>${esc(c.label)}</small>`:''}</span></button>`).join('')}</div>
    <div class="seg">${sorts.map(([k,l,m])=>`<button data-sec="${k}" aria-pressed="${sec==k}">${l}${m?count(m):''}</button>`).join('')}</div>${body[sec]()}`}
 
 async function vSheet(){
   sheet=sheet||await get('sheet');const s=sheet;
-  if(!s.skills?.length&&!s.classes?.length){pane('sheet').innerHTML='<p class="empty">Nothing on the character sheet yet. It fills in as you listen.</p>';return}
+  if(!s.skills?.length&&!s.classes?.length){pane('sheet').innerHTML=(s.name?hero(s):'')+'<p class="empty">Nothing on the character sheet yet. It fills in as you listen.</p>';return}
   const st=(s.groups?Object.keys(s.stats):s.style?['Perception','Agility','Strength','Vitality','Endurance','Toughness','Wisdom','Intelligence','Willpower']:['Vitality','Endurance','Strength','Dexterity','Intelligence','Wisdom']).filter(k=>s.stats[k]);
   const grp=(slot,t)=>s.skills.filter(k=>(k.slot||0)==slot&&(!t||(k.type||'')==t));
   const kl=s.kills.filter(x=>x.lvl&&!x.lvl.includes('?')).map(x=>({...x,l:+x.lvl.replace(/,/g,'')})).sort((a,b)=>b.l-a.l).slice(0,8).map(x=>`<div class="kill"><div>${esc(x.name)}${x.group?` <span>with ${s.pron[1]==='him'?'his':s.pron[1]==='her'?'her':'their'} group</span>`:''}<br><span>${esc(at(x.at))}</span></div><b>${x.l}</b></div>`).join('');
