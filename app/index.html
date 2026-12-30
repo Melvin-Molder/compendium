@@ -71,7 +71,7 @@ dialog::backdrop{background:#0009}
 .dl .txt{font:1.0625rem/1.6 var(--book);white-space:pre-wrap;margin:12px 0}
 .dl .txt b{font:600 .875rem var(--sans);color:var(--c);display:block;margin-top:10px}
 .dl svg{width:100%;height:90px;display:block;margin:6px 0}
-.dl dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:14px 0;font-size:.9375rem}.dl dt{color:var(--dim)}.dl dd{margin:0}
+.dl dl,.facts{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:14px 0;font-size:.9375rem}.dl dt,.facts dt{color:var(--dim)}.dl dd,.facts dd{margin:0;overflow-wrap:anywhere}
 .dl details{margin-top:10px}.dl summary{cursor:pointer;color:var(--dim);min-height:36px}
 .dl label{display:block;margin:16px 0 6px;font-weight:600}.dl label.c{display:flex;gap:10px;font-weight:400;align-items:flex-start}.dl label.c[hidden]{display:none}
 .chip.warn{border-color:var(--c2)}.dl select,.dl input:not([type=checkbox]):not([type=range]){width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:44px}
@@ -104,6 +104,7 @@ dialog::backdrop{background:#0009}
 .seg{display:flex;background:var(--panel);border-radius:12px;padding:4px;margin-bottom:14px}.seg button{flex:1;text-align:center;min-height:40px;border-radius:9px;color:var(--dim);white-space:nowrap}.seg button[aria-pressed=true]{background:var(--line);color:var(--ink)}.seg small{font-size:.8125rem;margin-left:5px;color:var(--dim)}
 .nums{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line)}.nums button{background:var(--panel);padding:11px 4px 10px;text-align:center;min-width:0}
 .nums span{display:block;font-size:.875rem;color:var(--dim)}.nums b{display:block;font-size:1.3125rem;line-height:1.35;font-variant-numeric:tabular-nums}.nums small{display:block;min-height:1.1rem;font-size:.8125rem;line-height:1.1rem;color:var(--dim);font-variant-numeric:tabular-nums}
+.nums.own>:last-child:nth-child(3n+1){grid-column:1/-1}.nums.own:has(>:nth-child(4):last-child){grid-template-columns:1fr 1fr}.nums.own>:nth-child(4):last-child{grid-column:auto}
 .nums [data-pool] b{color:var(--c)}[data-pool=Health]{--c:var(--c2)}[data-pool=Stamina]{--c:#d9c27a}[data-pool=Mana]{--c:var(--c1)}
 .group{margin-top:22px;scroll-margin-top:120px}.group:first-of-type{margin-top:0}.group>h2{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 8px;font:1.125rem/1.3 var(--book);color:var(--c)}.group>h2 button{font:.875rem var(--sans);color:var(--dim);min-height:40px;white-space:nowrap;text-decoration:underline;text-underline-offset:3px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.hint+.two{margin-top:8px}.two+.hint{margin-top:16px}@media(min-width:700px){.two{grid-template-columns:repeat(4,1fr)}}
@@ -209,23 +210,24 @@ function layout(s,st,grp,kills){
   const up=k=>{const h=s.stats[k].history,d=h.length>1?h.at(-1)[1]-h.at(-2)[1]:0;return d>0?'+'+n(d):''};
   const cols=['Vitality','Endurance','Wisdom'].filter(k=>s.stats[k]&&s.stats[POOL[k]]),num=(k,p)=>`<button data-st="${k}"${p?` data-pool="${k}"`:''}><span>${k}</span><b>${n(s.stats[k].value)}</b><small>${up(k)}</small></button>`;
   const lead=cols.length==3?[...cols.map(k=>num(POOL[k],1)),...cols.map(k=>num(k))]:[];
-  const nums=`<div class="nums">${[...lead,...st.filter(k=>!lead.length||!cols.includes(k)).map(k=>num(k))].join('')}</div>${note}`;
-  const card=k=>`<button class="card" data-sk="${ix(k)}">${s.style?`<em><small${k.rarity?' class="rar"':''}>${esc(k.rarity||k.type)}</small></em><span>${esc(k.name)}${isNew(k)}</span></button>`:`<em><b>${k.lvl[1]}</b><small>${ord(k.lvl[0])} tier${full(k)?', full':''}</small></em><span>${esc(k.name)}${isNew(k)}</span></button>`}`;
+  const nums=`<div class="nums${s.groups?' own':''}">${[...lead,...st.filter(k=>!lead.length||!cols.includes(k)).map(k=>num(k))].join('')}</div>${note}`;
+  const facts=s.groups?`<dl class="facts">${Object.entries(s.facts).map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`:'';
+  const card=k=>`<button class="card" data-sk="${ix(k)}">${s.groups&&!k.rarity&&!k.slot?`<span>${esc(k.name)}${isNew(k)}</span></button>`:s.style?`<em><small${k.rarity?' class="rar"':''}>${esc(k.rarity||k.type)}</small></em><span>${esc(k.name)}${isNew(k)}</span></button>`:`<em><b>${k.lvl[1]}</b><small>${ord(k.lvl[0])} tier${full(k)?', full':''}</small></em><span>${esc(k.name)}${isNew(k)}</span></button>`}`;
   const both=slot=>s.style?`<div class="two">${grp(slot).map(card).join('')}</div>`:['Active','Passive'].map(x=>{const g=grp(slot,x);return g.length?`<p class="hint">${x}</p><div class="two">${g.map(card).join('')}</div>`:''}).join('');
-  const count=k=>`<small>${k}</small>`,sorts=[['stats','Stats'],['skills','Skills',s.skills.length-(s.style?grp(0).length:0)],...(s.style?[['gen','Titles',grp(0).length]]:[]),['kills','Kills',s.kills.reduce((a,x)=>a+x.n,0)]];
+  const count=k=>`<small>${k}</small>`,sorts=[['stats','Stats'],['skills','Skills',s.skills.length-(s.style?grp(0).length:0)],...(s.style&&(!s.groups||grp(0).length)?[['gen','Titles',grp(0).length]]:[]),...(s.groups&&!kills?[]:[['kills','Kills',s.kills.reduce((a,x)=>a+x.n,0)]])];
   if(!sorts.some(x=>x[0]==sec))sec='stats';
   const group=(slot,name,more)=>grp(slot).length?`<section class="group" data-slot="${slot}"><h2>${esc(name)}${more||''}</h2>${both(slot)}</section>`:'';
   const find='<input class="find" id="find" placeholder="Filter" aria-label="Filter this list" style="margin:0 0 14px">';
-  const body={stats:()=>nums,kills:()=>kills,gen:()=>(grp(0).length>12?find:'')+`<div class="two">${grp(0).map(card).join('')}</div>`,
-    skills:()=>find+s.classes.map((c,i)=>group(c.slot,c.name,`<button data-cl="${i}">Level history</button>`)).join('')+(s.style?'':group(0,'General'))};
+  const body={stats:()=>nums+facts,kills:()=>kills,gen:()=>(grp(0).length>12?find:'')+`<div class="two">${grp(0).map(card).join('')}</div>`,
+    skills:()=>find+(s.groups?s.groups.map(([k,n])=>group(k,n)).join(''):s.classes.map((c,i)=>group(c.slot,c.name,`<button data-cl="${i}">Level history</button>`)).join('')+(s.style?'':group(0,'General')))};
   return`<div class="hero${pic?'':' no'}">${pic?`<img src="/faces/${pic}.webp" alt="Portrait of ${esc(s.name)}">`:''}<div><h1>${esc(s.name)}</h1><span>${as}</span></div></div>
-   <div class="levels">${s.classes.map(c=>`<button data-slot="${c.slot}" data-go="${c.slot}"><b>${c.lvl}</b><span>${esc(c.name)}${c.label?`<small>${esc(c.label)}</small>`:''}</span></button>`).join('')}</div>
+   <div class="levels">${s.classes.map((c,i)=>`<button data-slot="${c.slot}" ${s.groups?`data-cl="${i}"`:`data-go="${c.slot}"`}><b>${c.lvl}</b><span>${esc(c.name)}${c.label?`<small>${esc(c.label)}</small>`:''}</span></button>`).join('')}</div>
    <div class="seg">${sorts.map(([k,l,m])=>`<button data-sec="${k}" aria-pressed="${sec==k}">${l}${m?count(m):''}</button>`).join('')}</div>${body[sec]()}`}
 
 async function vSheet(){
   sheet=sheet||await get('sheet');const s=sheet;ppl=ppl||await get('people').catch(()=>null);
   if(!s.skills?.length&&!s.classes?.length){pane('sheet').innerHTML='<p class="empty">Nothing on the character sheet yet. It fills in as you listen.</p>';return}
-  const st=(s.style?['Perception','Agility','Strength','Vitality','Endurance','Toughness','Wisdom','Intelligence','Willpower']:['Vitality','Endurance','Strength','Dexterity','Intelligence','Wisdom']).filter(k=>s.stats[k]);
+  const st=(s.groups?Object.keys(s.stats):s.style?['Perception','Agility','Strength','Vitality','Endurance','Toughness','Wisdom','Intelligence','Willpower']:['Vitality','Endurance','Strength','Dexterity','Intelligence','Wisdom']).filter(k=>s.stats[k]);
   const grp=(slot,t)=>s.skills.filter(k=>(k.slot||0)==slot&&(!t||(k.type||'')==t));
   const kl=s.kills.filter(x=>x.lvl&&!x.lvl.includes('?')).map(x=>({...x,l:+x.lvl.replace(/,/g,'')})).sort((a,b)=>b.l-a.l).slice(0,8).map(x=>`<div class="kill"><div>${esc(x.name)}${x.group?` <span>with ${s.pron[1]==='him'?'his':s.pron[1]==='her'?'her':'their'} group</span>`:''}<br><span>${esc(at(x.at))}</span></div><b>${x.l}</b></div>`).join('');
   pane('sheet').innerHTML=layout(s,st,grp,kl);
@@ -253,7 +255,7 @@ $('#main').onclick=e=>{
   if(k){const x=sheet.skills[k.dataset.sk],d=x.desc.at(-1);
     open(head(x.name)+(sheet.style?`<div class="lv">${esc(x.rarity||x.type)}</div>`:`<div class="lv">${x.lvl[0]>1?ord(x.lvl[0])+' tier, ':''}level ${x.lvl[1]}</div>`)+
      (d?`<div class="txt">${stages(d.text)}</div>`:'<p class="hint">The book hasn’t read out a description of this skill yet.</p>')+
-     (sheet.style?(x.history.length>1?`<h2>Rarity</h2><dl>${x.history.slice().reverse().map(([w,r])=>`<dt>${esc(r)}</dt><dd>${esc(full(w))}</dd>`).join('')}</dl>`:''):x.history.length>1?chart(x.history,steps,500,90,1):'')+
+     (sheet.style?(x.levels?chart(x.history,v=>v,500,90,1):x.history.length>1?`<h2>${esc(sheet.history||'Rarity')}</h2><dl>${x.history.slice().reverse().map(([w,r])=>`<dt>${esc(r)}</dt><dd>${esc(full(w))}</dd>`).join('')}</dl>`:''):x.history.length>1?chart(x.history,steps,500,90,1):'')+
      `<dl><dt>Type</dt><dd>${esc(x.type||'General')}${d?.category?`, ${esc(d.category)}`:''}</dd><dt>${x.shown?'First shown':'Gained'}</dt><dd>${esc(full(x.gained))}</dd>${x.at&&!sheet.style?`<dt>Last level</dt><dd>${esc(full(x.at))}</dd>`:''}${x.was.length?`<dt>Was</dt><dd>${esc(x.was.join(' → '))}</dd>`:''}${d?`<dt>Text from</dt><dd>${esc(full(d.at))}</dd>`:''}</dl>`+
      x.desc.slice(0,-1).reverse().map(o=>`<details><summary>Earlier version, ${esc(at(o.at))}</summary><div class="txt">${stages(o.text)}</div></details>`).join('')+
      `<div class="row"><button class="chip" data-ask="How ${sheet.pron[0]=='they'?'have':'has'} ${sheet.pron[0]} used ${esc(x.name)} recently?">How ${sheet.pron[0]=='they'?'have':'has'} ${sheet.pron[0]} used it?</button></div>`,x.slot)}
