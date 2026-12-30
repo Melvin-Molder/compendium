@@ -144,7 +144,3 @@ Copyright (C) 2026 Melvin Molder
 Compendium is free software under the [GNU Affero General Public License](LICENSE), version 3. You may use, change and share it. If you share a changed version, or let others use one over a network, you must offer them its source code under the same license. It comes without any warranty.
 
 The license is for the code. The books, their names and their texts belong to their authors. The series files only hold the short, fixed wording of game messages they look for.
-
-## Before the first release candidate
-
-- A public repository
