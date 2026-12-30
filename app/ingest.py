@@ -39,6 +39,7 @@ create table if not exists momentdone(book text, chap int, stamp text, primary k
 create table if not exists mark(book text, href text, frag text, t0 real, primary key(book, href, frag));
 create table if not exists markdone(book text primary key, stamp text);
 create table if not exists place(book text primary key, done int, at int);
+create table if not exists wanted(book text primary key, at int);
 create table if not exists setting(k text primary key, v text);
 """
 
@@ -333,7 +334,7 @@ def remove_epub(bid):
             if not c.execute("select 1 from book where id=? and source='epub'", (bid,)).fetchone():
                 return False
             c.execute("delete from passage_fts where rowid in (select id from passage where book=?)", (bid,))
-            for t in ("chapter", "sent", "passage", "event", "note", "bio", "biodone", "edit", "editdone", "thing", "thingdone", "moment", "momentdone", "place"):
+            for t in ("chapter", "sent", "passage", "event", "note", "bio", "biodone", "edit", "editdone", "thing", "thingdone", "moment", "momentdone", "place", "wanted"):
                 c.execute(f"delete from {t} where book=?", (bid,))
             c.execute("delete from book where id=?", (bid,))
     finally:

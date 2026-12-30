@@ -101,12 +101,10 @@ def pieces(rows, known, model, ask=None):
 
 
 def next_chapter():
-    """The next chapter to index: the book being prepared, in order, then the earlier books of its series."""
+    """The next chapter to index: the books being prepared, in order, then the finished books before them."""
     p, _ = core.progress()
-    now = core.prep_book(p)
-    if not now:
-        return None
-    for b in [now] + [x for x in core.books() if x["series"] == now["series"] and x["pos"] < now["pos"]]:
+    todo = core.prep_books(p)
+    for b in todo + [x for bs in core.prep_series(p) for x in bs if x not in todo]:
         for c in core.db().execute("""select c.*, n.stamp nstamp, d.stamp dstamp from chapter c left join note n on n.book=c.book and n.chap=c.idx
                 left join momentdone d on d.book=c.book and d.chap=c.idx where c.book=? order by c.idx""", (b["id"],)).fetchall():
             if not c["nstamp"]:         # the summaries before a chapter help to label it

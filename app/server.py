@@ -19,7 +19,10 @@ ABS_KEY = os.environ.get("ABS_API_KEY", "")
 LOCAL = os.environ.get("LOCAL_MODEL", "qwen3.6:35b")
 MARGIN = 3.0          # seconds held back, covers rounding between audio files
 # engine answers questions, prep prepares books: "local", "claude", "other" or "none" (ai.py)
-DEFAULTS = {"engine": "", "prep": "", "claude_model": "claude-sonnet-5-6", "local_model": "", "other_url": "", "other_model": "", "earlier_read": False, "think": False}
+DEFAULTS = {"engine": "", "prep": "", "claude_model": "claude-sonnet-5-6", "local_model": "", "other_url": "", "other_model": "", "earlier_read": False, "think": False,
+            "next_when": "finish", "next_left": 20}
+# When the next book of a series is prepared: when it is started, when the one before it is finished, when next_left percent of that one is left, or only on request
+NEXT_WHEN = ("start", "finish", "left", "ask")
 NOTE_VERSION = "1"
 BIO_VERSION = "1"
 THING_VERSION = "2"
@@ -653,22 +656,69 @@ def claude_note(a, c, txt):
     return {"summary": str(n["summary"]), "characters": [{k: str(x.get(k, "")) for k in ("name", "who", "did")} for x in n["characters"] if x.get("name")]}, by
 
 
-def prep_book(p):
-    """The book to prepare: the one being heard, or once that is finished, the next in its series."""
-    bs = books()
-    cur = next((b for b in bs if b["id"] == max(p, key=lambda b: p[b].get("lastUpdate") or 0, default=None)), None)
-    while cur and heard(cur, p) > cur["duration"]:
-        after = next((b for b in bs if b["series"] == cur["series"] and b["pos"] > cur["pos"]), None)
-        if not after:
+def prep_books(p):
+    """The books to prepare, in order: the one being heard, the next in its series once the user's setting says so, and any the user asked for."""
+    bs, s, out = books(), settings(), []
+    asked = {r["book"] for r in db().execute("select book from wanted")}
+    b = current(bs, p)
+    while b and s["next_when"] != "ask":
+        out.append(b)
+        over = heard(b, p) > b["duration"]
+        if not (over and s["next_when"] != "start" or s["next_when"] == "left" and len(out) == 1 and 100 * (b["duration"] - heard(b, p)) <= s["next_left"] * b["duration"]):
             break
-        cur = after
-    return cur
+        b = after(bs, b)
+    return out + [b for b in bs if b["id"] in asked and b not in out]
+
+
+def current(bs, p):
+    return next((b for b in bs if b["id"] == max(p, key=lambda b: p[b].get("lastUpdate") or 0, default=None)), None)
+
+
+def after(bs, b):
+    return next((x for x in bs if x["series"] == b["series"] and x["pos"] > b["pos"]), None)
+
+
+def prep_series(p):
+    """For each series with a book to prepare: those books and the finished ones before them, oldest first. Who's who is written in that order."""
+    todo, bs, skip, ask = prep_books(p), books(), settings()["earlier_read"], settings()["next_when"] == "ask"
+    for name in dict.fromkeys(b["series"] for b in todo):
+        last = max(b["pos"] for b in todo if b["series"] == name)
+        yield [b for b in bs if b["series"] == name and b["pos"] <= last and (b in todo or not ask and heard(b, p, skip) >= b["duration"])]
+
+
+def readiness(b):
+    """How far a book's preparation is, in chapter jobs: done, left and given up."""
+    paid, n = ai.for_books().claude, {"done": 0, "left": 0, "failed": 0}
+    for c in db().execute("""select c.idx, n.model, n.stamp nstamp, n.stamp=substr(b.stamp,instr(b.stamp,':')+1)||':'||? fresh, p.stamp people, t.stamp things, m.stamp moments
+            from chapter c join book b on b.id=c.book left join note n on n.book=c.book and n.chap=c.idx left join biodone p on p.book=c.book and p.chap=c.idx
+            left join thingdone t on t.book=c.book and t.chap=c.idx left join momentdone m on m.book=c.book and m.chap=c.idx where c.book=?""", (NOTE_VERSION, b["id"])):
+        note = bool(c["fresh"] and (not paid or c["model"].startswith("claude")))
+        for ok, key in ((note, (b["id"], c["idx"])), (note and c["people"] == f"{BIO_VERSION}:{c['nstamp']}", None),
+                        (note and c["things"] == f"{THING_VERSION}:{c['nstamp']}", None), (note and c["moments"] == timeline.VERSION, ("moments", b["id"], c["idx"]))):
+            n["done" if ok else "failed" if key in failed else "left"] += 1
+    return n
+
+
+def ahead(p):
+    """The book the "prepare it now" button is about: the current one if nothing is preparing it, else the next in its series."""
+    bs = books()
+    b = current(bs, p)
+    if not b or not ai.for_books():
+        return None
+    queued, out = {x["id"] for x in prep_books(p)}, None
+    for x in (b, after(bs, b)):
+        if x:
+            n = readiness(x)
+            out = {"id": x["id"], "pos": x["pos"], "series": x["series"], "current": x is b, **n, "state": "ready" if not n["left"] else "queued" if x["id"] in queued else "no"}
+            if out["state"] == "no" or n["failed"]:
+                break
+    return out
 
 
 def next_chapter():
-    """Local AI: heard chapters any time, chapters ahead only at night.
-    Claude and other servers (can cost money): heard chapters, then the rest of the current book (the next
-    one once it's finished). Claude also replaces local notes. View.notes() hides a note until its chapter is finished."""
+    """Local AI: heard chapters any time, chapters ahead only at night, unless the user asked for the book.
+    Claude and other servers (can cost money): heard chapters, then the rest of the books whose turn it is (prep_books).
+    Claude also replaces local notes. View.notes() hides a note until its chapter is finished."""
     a = ai.for_books()
     if not a:
         return None
@@ -682,15 +732,17 @@ def next_chapter():
         left join note n on n.book=c.book and n.chap=c.idx and n.stamp=substr(b.stamp,instr(b.stamp,':')+1)||':""" + NOTE_VERSION + """'
         where n.book is null or (? and n.model not like 'claude%') order by b.series, b.pos, c.idx""", (paid,)).fetchall()
     todo = [c for c in todo if (c["book"], c["idx"]) not in failed]
-    bs = {b["id"]: b for b in books()}
+    bs, turn = {b["id"]: b for b in books()}, [b["id"] for b in prep_books(p)]
+    if settings()["next_when"] == "ask":
+        todo = [c for c in todo if c["book"] in turn]
     now = [c for c in todo if c["t1"] <= heard(bs[c["book"]], p)]
-    cur = (prep_book(p) or {}).get("id")
+    cur = (current(list(bs.values()), p) or {}).get("id")
     if now:
         mine = [c for c in now if c["book"] == cur]
         return mine[-1] if mine else now[-1]
-    if not a.local:
-        return next((c for c in todo if c["book"] == cur), None)
-    return todo[0] if todo and mins < 6 * 60 else None
+    if a.local and mins >= 6 * 60:
+        turn = [r["book"] for r in db().execute("select book from wanted order by at")]
+    return next((c for b in turn for c in todo if c["book"] == b), None)
 
 
 BIO_SCHEMA = {"type": "object", "required": ["people"], "properties": {"people": {"type": "array", "maxItems": 16, "items": {
@@ -730,15 +782,12 @@ BIO_PROMPT_2 = tuned(BIO_PROMPT,
 
 def next_bio(done="biodone", version=BIO_VERSION):
     """The first chapter, in story order, whose people haven't been worked into the profiles, and what checks them if that's the next step."""
-    p, _ = progress()
+    return next((x for x in (bio_step(bs, done, version) for bs in prep_series(progress()[0])) if x), None)
+
+
+def bio_step(bs, done, version):
     a = ai.for_books()
-    bs = {b["id"]: b for b in books()}
-    cur = prep_book(p)
-    if not cur:
-        return None
-    for b in sorted((b for b in bs.values() if b["series"] == cur["series"] and b["pos"] <= cur["pos"]), key=lambda b: b["pos"]):
-        if b["id"] != cur["id"] and heard(b, p, settings()["earlier_read"]) < b["duration"]:
-            continue
+    for b in bs:
         b = {**b, "last": db().execute("select max(idx) from chapter where book=?", (b["id"],)).fetchone()[0]}
         for c in db().execute(f"""select c.*, n.json, n.stamp nstamp, d.stamp dstamp{", d.ai by_" if done == "biodone" else ""} from chapter c left join note n on n.book=c.book and n.chap=c.idx
                 left join {done} d on d.book=c.book and d.chap=c.idx where c.book=? order by c.idx""", (b["id"],)):
@@ -1051,6 +1100,8 @@ class H(BaseHTTPRequestHandler):
             if u.path == "/api/state" and not books():
                 return self.send(200, {"book": None, "books": [], "chapters": [], "sources": sources(), "prep": {**prep, "done": 0, "total": 0}, **choices()})
             v = View(a.get("book"), a.get("t"))
+            if u.path == "/api/ahead":
+                return self.send(200, ahead(progress()[0]) or {})
             if u.path == "/api/place":
                 return self.send(200, place(v))
             if u.path == "/api/state":
@@ -1061,7 +1112,7 @@ class H(BaseHTTPRequestHandler):
                         done += bool(db().execute("select 1 from note where book=? and chap=?", (ch["book"], ch["c"])).fetchone())
                 return self.send(200, {"book": v.book, "books": books(), "cut": v.cut, "live": {"book": v.live["id"], "t": v.live_t}, "manual": v.manual, "chap": v.chap,
                                        "chapters": v.chapters(), "warning": v.warning, "sources": sources(), "sheet": v.book["series"] in sheet.HERO,
-                                       "prep": {**prep, "done": done, "total": tot}, **choices()})
+                                       "prep": {**prep, "done": done, "total": tot, "asked": any(b["id"] == v.book["id"] for b in prep_books(progress()[0]))}, **choices()})
             if u.path == "/api/sheet":
                 return self.send(200, get_sheet(v) if v.book["series"] in sheet.HERO else {})
             if u.path == "/api/people":
@@ -1109,6 +1160,14 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, {"ok": True})
             if self.path == "/api/remove":
                 return self.send(200, {"ok": True}) if ingest.remove_epub(str(d.get("book"))) else self.send(400, {"error": "Only books you added yourself can be removed."})
+            if self.path == "/api/prepare":
+                x = ahead(progress()[0])
+                if not x or x["id"] != d.get("book"):      # only the book the page shows, so a click can't start a whole series
+                    return self.send(400, {"error": "That book can't be prepared right now. Reload the page and try again."})
+                with db() as c:
+                    c.execute("insert or replace into wanted values(?,?)", (x["id"], int(time.time())))
+                failed.difference_update([k for k in failed if x["id"] in k])      # another try for what didn't work out
+                return self.send(200, ahead(progress()[0]))
             if self.path == "/api/warm":
                 threading.Thread(target=ai.warm, daemon=True).start()
                 return self.send(200, {"ok": True})
@@ -1151,7 +1210,7 @@ class H(BaseHTTPRequestHandler):
     def save(self, d):
         """Settings, all or some. Nothing is saved if one of them is wrong."""
         new = {k: d[k] for k in DEFAULTS if k in d and type(d[k]) is type(DEFAULTS[k])}
-        ok = {"engine": ai.ENGINES, "prep": ai.ENGINES, "claude_model": ai.CLAUDE, "local_model": [m["id"] for m in ai.local_models()]}
+        ok = {"engine": ai.ENGINES, "prep": ai.ENGINES, "claude_model": ai.CLAUDE, "local_model": [m["id"] for m in ai.local_models()], "next_when": NEXT_WHEN, "next_left": range(1, 101)}
         if any(k in new and new[k] not in l for k, l in ok.items()):
             return self.send(400, {"error": "That choice isn't available right now."})
         try:
@@ -1167,6 +1226,8 @@ class H(BaseHTTPRequestHandler):
         for e, k in keys.items():
             ai.save_key(e, k)
         with db() as c:
+            if new.get("next_when") == "ask" and settings()["next_when"] != "ask":      # a book that is already being prepared is finished
+                c.executemany("insert or ignore into wanted values(?,?)", [(b["id"], int(time.time())) for b in prep_books(progress()[0])])
             c.executemany("insert or replace into setting values(?,?)", [(k, json.dumps(x)) for k, x in new.items()])
         self.send(200, choices())
 

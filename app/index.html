@@ -344,7 +344,7 @@ const brushes=['klein'];
 const small=p=>p.growth?.length?p.growth.at(-1).file+'-s':p.face?`${p.face}-${art}-${brush}-s`:'';   // newest finished-chapter picture first
 const face=p=>art=='off'?'':`<span class="face${small(p)?' has':''}" data-i="${esc(p.name[0])}">${small(p)?`<img src="/faces/${small(p)}.webp" alt="" loading="lazy">`:''}</span>`;
 const artbar=()=>ppl.people.some(small)?`<div class="try"><span>Portraits</span>${[['a','On'],['off','Off']].map(([x,l])=>`<button data-art="${x}" aria-pressed="${(x=='off')==(art=='off')}">${l}</button>`).join('')}</div>`:'';
-const pending=()=>S.prep.done<S.prep.total?`<p class="hint">Chapter notes are still being written: ${S.prep.done} of ${S.prep.total} ${plain?'finished':'heard'} chapters are ready.</p>`:'';
+const pending=()=>S.prep.done<S.prep.total&&S.settings.next_when=='ask'&&S.prep.asked===false?'<p class="hint">This book isn’t prepared yet. You can start that in Settings.</p>':S.prep.done<S.prep.total?`<p class="hint">Chapter notes are still being written: ${S.prep.done} of ${S.prep.total} ${plain?'finished':'heard'} chapters are ready.</p>`:'';
 async function vPeople(){ppl=await get('people');
   let h=pending()+artbar();
   if(ppl.fresh.length)h+=`<h2>${plain?'In the chapter you just finished':'In the current chapter'}</h2><div class="quick" style="margin-top:0">${ppl.fresh.map(f=>`<button class="chip" data-ask="Who or what is ${esc(f.name)}?">${esc(f.name)}</button>`).join('')}</div>`;
@@ -384,12 +384,22 @@ function timePlace(id){shown=null;
   $('#ps').onclick=()=>{sel={book:$('#pb').value,t:+$('#pt').value};$('#dlg').close();load()};
   $('#pl2').onclick=()=>{sel={};$('#dlg').close();load()};
 }
+const WHEN={start:'When I start it',finish:'When I finish the book before it',left:'When the book before it is nearly done',ask:'Only when I ask'};
+async function ahead(to){ // how the next book stands, with a button to prepare it now
+  const o=$('#nb');let x,e='';try{const r=await fetch(to?'/api/prepare':'/api/ahead',to?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({book:to})}:{});x=await r.json();if(!r.ok)throw Error(x.error)}catch(y){e=y.message}
+  if(!o.isConnected)return;if(e)return o.innerHTML=`<p class="hint warn">${esc(e)}</p>`;if(!x.id)return o.innerHTML='';
+  const n=`Book ${x.pos} of ${esc(x.series)}`,pc=Math.floor(100*x.done/(x.done+x.left+x.failed)),bad=x.failed?` ${x.failed} part${x.failed==1?'':'s'} didn’t work out.`:'';
+  o.innerHTML=`<p class="hint">${x.state=='ready'?n+' is ready.':x.state=='queued'?`${n} is being prepared, ${pc}% done.`:n+' isn’t prepared yet.'}${bad}</p>${x.state=='no'||x.failed?`<div class="row"><button class="chip" id="nq">${x.state=='no'?`Prepare book ${x.pos} now`:'Try those parts again'}</button></div>`:''}`;
+  if($('#nq'))$('#nq').onclick=e=>{e.target.disabled=true;ahead(x.id)}}
 const NAMES={local:'Local AI (Ollama)',claude:'Claude',other:'Other AI server',none:'No AI'};
 const list=(id,o)=>`<select id="${id}">${o.map(([k,v])=>`<option value="${esc(k)}">${esc(v)}</option>`).join('')}</select>`;
 
 $('#gear').onclick=()=>{if(!S)return;shown=null;const s=S.settings,who=Object.entries(NAMES);
   open(head('Settings')+`<label for="se">Answers your questions</label>${list('se',who.map(([k,v])=>[k,k=='none'?'No AI, search the book’s text':v]))}
   <label for="sp">Prepares your books</label>${list('sp',who.map(([k,v])=>[k,k=='none'?'No AI, keep what’s there':v]))}<p class="hint" id="sw"></p>
+  <div id="nx"><label for="sn">When to prepare the next book</label>${list('sn',Object.entries(WHEN))}
+  <div id="nl"><label for="sc">Percent of the current book left</label><input id="sc" type="number" min="1" max="100" step="1" inputmode="numeric"></div><p class="hint" id="nh"></p>
+  <div id="nb" aria-live="polite"></div></div>
   <section class="ai" data-ai="local"><h2>Local AI (Ollama)</h2>${S.local.length?`<label for="sl">Model</label>${list('sl',S.local.map(m=>[m.id,m.id+(m.gb?` (${m.gb} GB)`:'')]))}<p class="hint">Free, and nothing leaves your network. The first answer after a long break is slow while the model loads.</p>`:`<p class="hint warn">Ollama isn’t answering at ${esc(S.ollama)}, or it has no models yet.</p>`}</section>
   <section class="ai" data-ai="claude"><h2>Claude</h2><label for="sm">Model</label>${list('sm',Object.entries(S.claude))}
   <label for="sk">API key</label><input id="sk" type="password" autocomplete="off" placeholder="${s.has_key?'Saved. Paste a new one to replace it':'Paste your key'}"><p class="hint">Sends parts of the book to Anthropic and uses your API credit.</p></section>
@@ -399,16 +409,18 @@ $('#gear').onclick=()=>{if(!S)return;shown=null;const s=S.settings,who=Object.en
   <label class="c" id="stl"><input type="checkbox" id="st"${s.think?' checked':''}> <span>Let it think before every answer. More answers are right, but they take about three times as long.</span></label>
   <label class="c"><input type="checkbox" id="sr"${s.earlier_read?' checked':''}> <span>I’ve read all earlier books in a series, even if ${S.sources[0]||'their place here'} doesn’t say so</span></label>
   <p class="hint">Chapter notes: ${S.prep.done} of ${S.prep.total} ${plain?'finished':'heard'} chapters ready.${S.prep.state=='working'?` Working on ${esc(S.prep.what)}.`:S.prep.state=='waiting'?` Stopped for now: ${esc(S.prep.what)}`:''}</p>${S.warning?`<p class="hint warn">${esc(S.warning)}</p>`:''}<p class="hint warn" id="sx" role="alert"></p><div class="row"><button class="go" id="sv">Save</button></div>`);
-  $('#se').value=s.engine;$('#sp').value=s.prep;$('#sm').value=s.claude_model;if($('#sl'))$('#sl').value=s.local_model;$('#ou').value=s.other_url;$('#om').value=s.other_model;
+  $('#se').value=s.engine;$('#sp').value=s.prep;$('#sn').value=s.next_when;$('#sc').value=s.next_left;ahead();$('#sm').value=s.claude_model;if($('#sl'))$('#sl').value=s.local_model;$('#ou').value=s.other_url;$('#om').value=s.other_model;
   document.querySelectorAll('.ai').forEach(x=>x.insertAdjacentHTML('beforeend',`<div class="row"><button class="chip" data-try="${x.dataset.ai}">Test this AI</button></div><div class="hint res" aria-live="polite"></div>`));
   const part={local:()=>$('#sl')?.value?{local_model:$('#sl').value}:{},claude:()=>({claude_model:$('#sm').value,key:$('#sk').value}),other:()=>({other_url:$('#ou').value,other_model:$('#om').value.trim(),other_key:$('#ok').value})};
   const model={local:()=>$('#sl')?.value,claude:()=>$('#sm').value,other:()=>$('#om').value.trim()};
   const res=e=>document.querySelector(`[data-ai=${e}] .res`),old=e=>{const t=S.trials[e+'|'+model[e]()];res(e).innerHTML=t?verdict(t):''};
-  const draw2=()=>{const a=$('#se').value,p=$('#sp').value;document.querySelectorAll('.ai').forEach(x=>x.hidden=![a,p].includes(x.dataset.ai));
+  const draw2=()=>{const a=$('#se').value,p=$('#sp').value,w=$('#sn').value;$('#nx').hidden=p=='none';$('#nl').hidden=w!='left';
+    $('#nh').textContent={start:'Nothing is prepared for a book you don’t start. Its first chapters can be without notes for a while.',finish:'If you start the next book right away, its first chapters can be without notes for a while.',left:'Gives the AI time, so the next book can be ready when you get to it.',ask:'Nothing is prepared until you press the button, not even chapters you’ve finished.'}[w]+(p=='local'&&w!='ask'?' A local AI does chapters you haven’t reached at night, so leave it enough nights.':'');
+    document.querySelectorAll('.ai').forEach(x=>x.hidden=![a,p].includes(x.dataset.ai));
     $('#stl').hidden=!['local','other'].includes(a);
-    $('#sw').textContent=p=='none'?'No new summaries, people or places are made. Search and the character sheet work without them.':p=='local'?'Summaries, people, places and a search index. It runs in the background, further chapters at night.':'Summaries, people, places and a search index for the whole book you’re in, right away.'+(p=='claude'?' Costs roughly $2.50 a book.':'')};
+    $('#sw').textContent=p=='none'?'No new summaries, people or places are made. Search and the character sheet work without them.':p=='local'?'Summaries, people, places and a search index. It runs in the background, chapters ahead of you at night.':'Summaries, people, places and a search index for a whole book at a time.'+(p=='claude'?` Costs roughly ${$('#sm').value.includes('haiku')?'$1':'$2.50'} a book.`:'')};
   const save=async b=>{const r=await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}),d=await r.json();if(!r.ok)throw Error(d.error);Object.assign(S,d);return d};
-  $('#se').onchange=$('#sp').onchange=draw2;draw2();for(const e in part){old(e);document.querySelector(`[data-ai=${e}]`).onchange=()=>old(e)}
+  $('#se').onchange=$('#sp').onchange=$('#sn').onchange=draw2;$('#sm').addEventListener('change',draw2);draw2();for(const e in part){old(e);document.querySelector(`[data-ai=${e}]`).onchange=()=>old(e)}
   document.querySelectorAll('[data-try]').forEach(b=>b.onclick=async()=>{const e=b.dataset.try,o=res(e);b.disabled=true;o.textContent='Starting the test';
     try{await save(part[e]());let r=await(await fetch('/api/trial',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({engine:e})})).json();
       while(r.state=='working'){if(!o.isConnected)return;o.textContent=`${r.engine==e?'Testing':'Another test is running'}: ${r.what} (step ${r.step} of ${r.of}). You can leave this page.`;await new Promise(f=>setTimeout(f,1500));r=await(await fetch('/api/trial')).json()}
@@ -416,7 +428,8 @@ $('#gear').onclick=()=>{if(!S)return;shown=null;const s=S.settings,who=Object.en
   $('#sv').onclick=async()=>{const u=[$('#se').value,$('#sp').value];
     if(u.includes('claude')&&!s.has_key&&!$('#sk').value.trim())return $('#sx').textContent='Claude needs an API key.';
     if(u.includes('other')&&!($('#ou').value.trim()&&$('#om').value.trim()))return $('#sx').textContent='The other AI server needs an address and a model.';
-    try{await save({engine:u[0],prep:u[1],earlier_read:$('#sr').checked,think:$('#st').checked,...part.local(),...part.claude(),...part.other()});delete $('#eng').dataset.set;$('#dlg').close();load()}catch(x){$('#sx').textContent=x.message}};
+    const l=+$('#sc').value;if($('#sn').value=='left'&&!(Number.isInteger(l)&&l>=1&&l<=100))return $('#sx').textContent='The percent left must be a whole number from 1 to 100.';
+    try{await save({engine:u[0],prep:u[1],next_when:$('#sn').value,...$('#sn').value=='left'?{next_left:l}:{},earlier_read:$('#sr').checked,think:$('#st').checked,...part.local(),...part.claude(),...part.other()});delete $('#eng').dataset.set;$('#dlg').close();load()}catch(x){$('#sx').textContent=x.message}};
 };
 const verdict=t=>{const h=t.hours,time=h<1?`${Math.max(1,Math.round(h*60))} minutes`:h<10?`${h.toFixed(1)} hours`:`${Math.round(h)} hours`,W={good:'good',fair:'usable',poor:'not good enough'};
   return`<p><b>Answers: ${W[t.answers]}.</b> ${t.right} of ${t.asked} right, and it admitted ${t.honest} of ${t.traps} things the story doesn’t say. About ${Math.max(2,Math.round(t.answer_s))} seconds per answer.</p><p><b>Preparing books: ${W[t.prepare]}.</b> ${!t.long?'It lost the start of a long chapter: its context is probably set too small (32,000 tokens is enough). ':''}${!t.notes?'Its chapter notes were incomplete. ':''}${!t.index?'It couldn’t make the search index, so questions find less. ':''}${t.book?esc(t.book):'An average novel'} would take about ${time}.</p>`};

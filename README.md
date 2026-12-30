@@ -23,6 +23,8 @@ Every sentence has a time from which it may be seen, and every query cuts at you
 
 Books are prepared in the background: a summary, people, places and things for each chapter, and an index that helps questions find the right lines. Paid services do the whole current book right away; a local model does finished chapters first and the rest at night.
 
+Settings also has when the next book of a series is prepared: when you start it, when you finish the one before it, when a set percent of that one is left, or only when you ask. A button prepares it right away with any of them.
+
 ## Before the first release candidate
 
 - Character sheets for more than one series
