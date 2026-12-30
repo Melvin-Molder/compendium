@@ -1,18 +1,15 @@
 """Character sheet: reads the book's own stat blocks and 'ding' messages into
 timed events, then folds only the events heard so far into a sheet."""
 import re
-import ranks, screens
+import longscreens, messages, ranks, screens, series as rules
 
 LVL = r"(?:(\d)(?:st|nd|rd|th)[ -]?(?:tier )?)?(?:lvl|level)\.? ?(\d[\d,]*)"
 NAME = r"([A-Z][^\n–:“”‘]*?)"
 WORDS = {w: i for i, w in enumerate("zero one two three four five six seven eight nine ten".split())}
 STATS = ["Vitality", "Endurance", "Strength", "Dexterity", "Intelligence", "Wisdom"]
 POOLS = ["Health", "Stamina", "Mana"]
-HERO = {"Azarinth Healer": ("Ilea Spears", "Ilea"), "The Primal Hunter": ("Jake Thayne", "Jake")}
-SHE = {"Azarinth Healer": ("she", "her"), "The Primal Hunter": ("he", "him")}
-HERO.update({k: (v["name"], v["first"]) for k, v in screens.SERIES.items()})     # a full status screen every so often: screens.py
-SHE.update({k: v["pron"] for k, v in screens.SERIES.items()})
-RANKED = {"The Primal Hunter"}      # skills have a rarity instead of a level: ranks.py reads these
+HERO = rules.Names({k: (v["hero"], v["first"]) for k, v in rules.ALL.items()})     # one file per series: app/series
+SHE = rules.Names({k: tuple(v.get("pronouns", ("they", "them"))) for k, v in rules.ALL.items()})
 
 
 def clean(n):
@@ -28,12 +25,15 @@ def level(tier, n):
     return [int(tier or 1), int(n.replace(",", ""))]
 
 
-def parse(paras, series):
+def parse(paras, series, pos=None):
     """paras: [(idx, chap, rel, text)] of one book -> [(idx, chap, rel, kind, data)]"""
-    if series in screens.SERIES:
-        return screens.parse(paras, series)
-    if series in RANKED:
-        return ranks.parse(paras, HERO[series][1], HERO[series][0])
+    cfg = rules.ALL[series]
+    if cfg["reader"] == "messages":
+        return messages.parse(paras, cfg, pos)
+    if cfg["reader"] in ("screens", "long-screens"):
+        return (screens if cfg["reader"] == "screens" else longscreens).parse(paras, cfg)
+    if cfg["reader"] == "rarities":
+        return ranks.parse(paras, cfg["first"], cfg["hero"])
     first = HERO[series][1]
     T = [p[3] for p in paras]
     near = [first in t for t in T]
@@ -150,10 +150,9 @@ def describe(T, i, name, lv, rest, add, typ=None):
 
 def fold(events, series):
     """events: [(where, kind, data)] already cut at the listener's position."""
-    if series in screens.SERIES:
-        return screens.fold(events, series)
-    if series in RANKED:
-        return ranks.fold(events, HERO[series][0])
+    cfg = rules.ALL[series]
+    if cfg["reader"] != "levels":
+        return ranks.fold(events, cfg["hero"]) if cfg["reader"] == "rarities" else {"messages": messages, "screens": screens, "long-screens": longscreens}[cfg["reader"]].fold(events, cfg)
     classes, skills, stats, options, kills = {}, {}, {}, {}, []
     since = 0
 

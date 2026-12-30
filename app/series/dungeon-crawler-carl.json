@@ -1,0 +1,24 @@
+{
+  "series": "Dungeon Crawler Carl",
+  "hero": "Carl", "first": "Carl", "pronouns": ["he", "him"],
+  "reader": "messages",
+  "about": "The books print few numbers: his level and class in the rankings, his stats now and then, and all of his achievements.",
+  "rows": ["Class"], "no_name": "No class yet",
+  "stats": {"Strength": [], "Intelligence": [], "Constitution": [], "Dexterity": [], "Charisma": []},
+  "facts": ["Race"],
+  "groups": [{"id": "skill", "name": "Skills", "one": "Skill"}],
+  "titles": "Achievements", "title": "Achievement",
+  "messages": [
+    {"is": "row", "row": "Class", "line": ["{number}. Carl – {race} – {name} – Level {level} – {any}"]},
+    {"is": "fact", "fact": "Race", "line": ["{number}. Carl – {text} – {class} – Level {level} – {any}", "You are assigned the race of {text}. You are currently level {any}"]},
+    {"is": "row", "row": "Class", "line": ["Level Up! You are now level {level}", "You are assigned the race of {any}. You are currently level {level}. {any}"]},
+    {"is": "row", "row": "Class", "books": [6, 7, 8], "anywhere": true, "line": ["I hit level {level}, {any}", "I was now level {level} {any}", "I was only level {level}", "I had leveled {any} to level {level}—{any}", "I’d leveled up {any} to level {level}"]},
+    {"is": "stat", "books": [1, 2, 3], "unless_before": "{any}Donut{any}", "line": ["{stat}: {number}", "{stat}: {any} = {number}", "{stat}: {any} = {number} +{any}", "{stat}: {number} +{any}"]},
+    {"is": "skill", "group": "skill", "line": ["You’ve gained a skill level! {name} level {level}", "Your {any} Skill has been increased by {number}! Your {name} Skill is now level {level}", "You are now Level {level} in the {name} skill", "Your {name} skill has risen to level {level}. {any}", "{name=Pugilism} level {level}", "{name=IED} skill level {level}", "Your {name=Mind Balance} is now level {level}", "Your {name} skill is now level {level}"]},
+    {"is": "skill", "group": "title", "line": ["New Achievement! {name} (x{number})", "New Achievement! {name}", "New Achievement. {name}"], "text_max": 12, "text_until": "Reward: {any}"}
+  ],
+  "examples": [
+    {"lines": ["You are assigned the race of Human. You are currently level 1. Good luck.", "New Achievement! Early Bird.", "You got up before noon.", "Reward: A worm.", "Strength: 6", "Intelligence: 3", "Constitution: 5", "Dexterity: 10 + 2 (Socks) = 12", "Charisma: 4", "7. Carl – Human – Night Baker – Level 12 – 100"],
+     "gives": {"levels": {"Night Baker": 12}, "stats": {"Strength": 6, "Intelligence": 3, "Constitution": 5, "Dexterity": 12, "Charisma": 4}, "skills": {"Early Bird": ""}}}
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "series": "Threadbare",
+  "hero": "Threadbare", "first": "Threadbare", "pronouns": ["he", "him"],
+  "reader": "messages",
+  "about": "Every job has a level of its own. Attributes are only printed once, at the very start, so they are left out.",
+  "rows": "each",
+  "groups": [{"id": "skill", "name": "Skills", "one": "Skill"}],
+  "messages": [
+    {"is": "row", "row": "Job", "call": {"Toy Golem": "Greater Toy Golem"}, "line": ["You are now a level {level} {name}", "You are now an level {level} {name}", "{name=Greater Toy Golem} level {level}"]},
+    {"is": "skill", "group": "skill", "line": ["Your {name} skill is now level {level}", "Your {name} skill is level {level}", "Your {name} skill level is now {level}", "You gain {name} at level {level}", "Your gain {name} at level {level}", "Your gain {name} level {level}"]},
+    {"is": "skill", "group": "skill", "books": [1], "line": "{name=Adorable|Golem Body|Magic Resistance} –level {level}"},
+    {"is": "skill", "group": "skill", "books": [1], "line": "{name=Adorable|Golem Body|Magic Resistance} – level {level}"},
+    {"is": "skill", "group": "skill", "anywhere": true, "line": ["{name=Dagger} skill {any} level {level}, {any}", "{name=Sturdy Back} skill {any} level {level}. {any}"]},
+    {"is": "skill", "group": "skill", "anywhere": true, "line": "{name=Dodge} skill had risen to {level}"},
+    {"is": "skill", "group": "skill", "line": ["You have learned the “{name}” skill", "You have learned the {name} skill", "You have learned the skill {name}"]}
+  ],
+  "same": [["Greater Toy Golem", "Toy Golem"], ["Resist Magic", "Magic Resistance"]],
+  "examples": [
+    {"lines": ["You are now a level 3 Baker!", "Your Kneading skill is now level 4!", "Your Kneading Skill is Level 5!", "You gain Oven Sense at level 1"],
+     "gives": {"levels": {"Baker": 3}, "skills": {"Kneading": "5", "Oven Sense": "1"}}}
+  ]
+}

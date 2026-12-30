@@ -1,0 +1,22 @@
+{
+  "series": "The Wandering Inn",
+  "hero": "Erin Solstice", "first": "Erin", "pronouns": ["she", "her"],
+  "reader": "messages",
+  "about": "Levels and skills are only announced, never listed, and dozens of people get the same kind of message. A run of messages counts as Erin's when one of them names a class of hers.",
+  "rows": "each",
+  "groups": [{"id": "inn", "name": "Inn skills", "one": "Inn skill"}, {"id": "skill", "name": "Skills", "one": "Skill"}],
+  "mine": {"names": {"Innkeeper": true, "Magical Innkeeper": true, "Singer": [2], "Warrior": [2], "Minotaur Punch": [2], "Power Strike": [1], "Indomitable Will": [1]}},
+  "messages": [
+    {"is": "row", "row": "Class", "line": ["[{name} Level {level}!]", "[Level {level} {name}!]"]},
+    {"is": "row", "row": "Class", "line": ["[{name} Class obtained!]", "[Conditions Met: {old=Innkeeper} → {name} Class!]"]},
+    {"is": "rename", "line": ["[Skill Change – {old} → {name}!]", "[Skill Change – {old} → {name}!"]},
+    {"is": "skill", "group": "inn", "line": ["[Skill – Inn: {name} obtained!]", "[Skill – Inn: {name} obtained]", "[Inn – {name} obtained!]", "[Skill – {name=Inn’s Aura} obtained!]"]},
+    {"is": "skill", "group": "skill", "line": ["regex:(?i)\\[Skill ?[-–—:]\\s*(?!\\s|Inn[:’])(?P<name>[^\\]]+?) (?:obtained|learned)[.!]*\\]$"]},
+    {"is": "lost", "line": "[Skill – {name} lost.]"}
+  ],
+  "same": [["Innkeeper", "Magical Innkeeper"]],
+  "examples": [
+    {"lines": ["[Innkeeper Class Obtained!]", "[Innkeeper Level 1!]", "[Skill – Basic Juggling obtained!]", "She slept on.", "[Baker Level 9!]", "[Skill – Advanced Kneading obtained!]"],
+     "gives": {"levels": {"Innkeeper": 1}, "skills": {"Basic Juggling": ""}}}
+  ]
+}

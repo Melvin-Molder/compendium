@@ -1,0 +1,48 @@
+{
+  "series": "Mage Tank",
+  "hero": "Arlo", "first": "Arlo", "pronouns": ["he", "him"],
+  "reader": "messages",
+  "about": "A full sheet at the start and end of most books, and messages for intrinsic skills. His familiar and friends have sheets too: a block of stats that would lower his own is not his.",
+  "rows": ["Delver level"], "no_name": "Delver",
+  "stats": {"Strength": [], "Agility": [], "Speed": [], "Fortitude": [], "Intelligence": [], "Wisdom": [], "Charisma": [], "Luck": []},
+  "facts": ["Race", "Subrace", "Birth Sign", "Health", "Stamina", "Mana"],
+  "groups": [
+    {"id": "active", "name": "Active skills", "one": "Active skill"}, {"id": "passive", "name": "Passive skills", "one": "Passive skill"},
+    {"id": "intrinsic", "name": "Intrinsic skills", "one": "Intrinsic skill"}, {"id": "statevo", "name": "Stat evolutions", "one": "Stat evolution"},
+    {"id": "skillevo", "name": "Skill evolutions", "one": "Skill evolution"}
+  ],
+  "titles": "Achievements", "title": "Achievement",
+  "skip": ["None", "UNSELECTED", "[Unselected]"],
+  "ignore_in_names": ["(Aura)", "Arlo’s ", " +", "Skill Name"],
+  "same": [["Shortcut", "Reckless Shortcut", "Dreadful Shortcut"]],
+  "sheet": {
+    "start": "Delver Level: {level}",
+    "sections": {
+      "Active Skills": {"group": "active", "item": ["{name}: {text}", "{name}"]}, "Passive Skills": {"group": "passive", "item": ["{name}: {text}", "{name}"]},
+      "Intrinsic Skills": {"group": "intrinsic", "item": ["{name}: {level}", "{name} {level}", "{name}{level}"]},
+      "Stat Evolutions": {"group": "statevo", "item": ["{of} (Super): {name} – {text}", "{of} (Super): {name}", "{of}: {name} – {text}", "{of}: {name}"], "mark": "{of}"},
+      "Intrinsic Skill Evolutions": {"group": "skillevo", "item": ["{of} (Super): {name} – {text}", "{of} (Super): {name}", "{of}: {name} – {text}", "{of}: {name}"], "mark": "{of}"},
+      "Notable Achievements": {"group": "title", "partial": true, "item": ["{name} – {text}", "{name}"]},
+      "Vitals": null, "Racial Bonuses and Birth Sign": null, "Divinity": null, "Stats": null, "Attunement": null, "Languages": null, "Notable Equipment": null, "Birth Sign Bonuses": null
+    },
+    "lines": [
+      {"is": "row", "row": "Delver level", "line": "Delver Level: {level}"},
+      {"is": "stat", "line": ["{stat}: {number}", "{stat} {number}", "{stat}{number}"]},
+      {"is": "fact", "line": "{fact=Race|Subrace|Birth Sign|Health|Stamina|Mana}: {text}"}
+    ]
+  },
+  "messages": [
+    {"is": "stat", "line": ["{stat}: {number}", "{stat} {number}", "{stat}{number}"]},
+    {"is": "skill", "group": "intrinsic", "line": ["Your {name} skill has increased to Level {level}", "Your {name} skill has increased to {level}", "Your {name} skill has increased from Level {was} to Level {level}", "Your {name} skill has advanced from Level {was} to Level {level}"]},
+    {"is": "skill", "group": "intrinsic", "line": "Your {name} skill has increased from Level {was} to Level {level}! {any}"},
+    {"is": "skill", "group": "intrinsic", "line": ["You have been granted the intrinsic skill “{name}”", "You have acquired the {name} intrinsic skill"]},
+    {"is": "skill", "group": "passive", "line": "You have gained the passive skill “{name}”"},
+    {"is": "skill", "group": "title", "line": ["You have earned the achievement: {name}", "You have earned the {name} achievement", "{any} You have earned the {name} achievement"]},
+    {"is": "rename", "line": "Your {old} achievement has been upgraded to {name}"},
+    {"is": "text", "line": "{name}: {text}"}
+  ],
+  "examples": [
+    {"lines": ["Delver Level: 4", "Race: Human", "Stats:", "Strength 12", "Agility:3", "Active Skills (2/10):", "Teapot: Pours tea at anyone", "Hush", "Intrinsic Skills (1/10):", "Cooking12", "Stat Evolutions:", "Strength 10: Big Spoon – Stirs more", "“Nice,” I said.", "Your Cooking skill has increased from Level 12 to Level 14!"],
+     "gives": {"levels": {"Delver": 4}, "stats": {"Strength": 12, "Agility": 3}, "skills": {"Teapot": "", "Hush": "", "Cooking": "14", "Big Spoon": "Strength 10"}}}
+  ]
+}

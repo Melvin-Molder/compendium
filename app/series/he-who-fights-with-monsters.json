@@ -1,0 +1,38 @@
+{
+  "series": "He Who Fights with Monsters",
+  "hero": "Jason Asano", "first": "Jason", "pronouns": ["he", "him"],
+  "reader": "messages",
+  "about": "Ranks instead of levels. His abilities are told apart from other people's by the four essences he has.",
+  "facts": ["Race", "Rank"],
+  "groups": [
+    {"id": "attribute", "name": "Attributes", "one": "Attribute"}, {"id": "dark", "name": "Dark essence", "one": "Dark essence ability"}, {"id": "blood", "name": "Blood essence", "one": "Blood essence ability"},
+    {"id": "sin", "name": "Sin essence", "one": "Sin essence ability"}, {"id": "doom", "name": "Doom essence", "one": "Doom essence ability"}, {"id": "racial", "name": "Racial abilities", "one": "Racial ability"}
+  ],
+  "order": ["normal", "iron", "bronze", "silver", "gold", "diamond"],
+  "history": "Rank",
+  "sheet": {
+    "start": ["Jason Asano", "Race: Outworlder"],
+    "item": "[{name}] ({kind}): [{rank}] {percent}%",
+    "sections": {
+      "Attributes": null, "Essences": null,
+      "Racial Abilities": {"group": "racial", "item": "[{name}]"},
+      "Dark": {"group": "dark", "mark": "{rank}, {percent}%", "kind": "{kind}"}, "Blood": {"group": "blood", "mark": "{rank}, {percent}%", "kind": "{kind}"},
+      "Sin": {"group": "sin", "mark": "{rank}, {percent}%", "kind": "{kind}"}, "Doom": {"group": "doom", "mark": "{rank}, {percent}%", "kind": "{kind}"}
+    },
+    "lines": [
+      {"is": "skill", "group": "attribute", "mark": "{rank}", "line": ["[{name=Power|Speed|Spirit|Recovery}] ({any}): [{rank}]", "[{name=Power|Speed|Spirit|Recovery}] ({any}): {rank}"]},
+      {"is": "fact", "line": "{fact=Race}: {text}"},
+      {"is": "fact", "fact": "Rank", "line": "Current rank: {text=Iron|Bronze|Silver|Gold|Diamond}"}
+    ]
+  },
+  "messages": [
+    {"is": "skill", "group": "{essence}", "line": "You have awakened the {essence=dark|blood|sin|doom} essence ability [{name}]. {any}"},
+    {"is": "skill", "group": "{essence}", "mark": "{rank}, {percent}%", "line": ["Ability [{name}] ({essence=Dark|Blood|Sin|Doom}) has reached {rank} ({percent}%)", "Ability [{name}] ({essence=Dark|Blood|Sin|Doom}) has advanced to {rank} ({percent}%)"]},
+    {"is": "skill", "group": "attribute", "mark": "{rank}", "known": true, "line": "Linked attribute [{name}] has increased from [{any}] to [{rank}]"},
+    {"is": "text", "line": "Ability: [{name}] ({essence=Dark|Blood|Sin|Doom})", "text_max": 14, "text_keep": "Effect {text}"}
+  ],
+  "examples": [
+    {"lines": ["Jason Asano", "Race: Outworlder.", "Attributes", "[Power] (Blood): [Iron 2]", "Essences (4/4)", "Dark [Speed] (1/5)", "[Night Baking] (spell): [Iron 1] 07%.", "He put it away.", "Ability [Night Baking] (Dark) has reached Iron 2 (00%).", "Ability [Bright Baking] (Sun) has reached Iron 9 (00%)."],
+     "gives": {"skills": {"Power": "Iron 2", "Night Baking": "Iron 2, 0%"}}}
+  ]
+}

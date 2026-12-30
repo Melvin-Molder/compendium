@@ -1,0 +1,33 @@
+{
+  "series": "Hell Difficulty Tutorial",
+  "hero": "Nathaniel Gwyn",
+  "first": "Nathaniel",
+  "pronouns": ["he", "him"],
+  "reader": "screens",
+  "stats": ["Mana", "Constitution", "Strength", "Dexterity"],
+  "facts": ["Title", "Subclass", "Floor", "Mana stage", "Skill Points", "Stat Points", "Shards"],
+  "sections": {
+    "skills": 1,
+    "active skills": 1,
+    "passive skills": 2,
+    "constructs": 3,
+    "traits": 4
+  },
+  "groups": {
+    "1": "Active skills",
+    "2": "Passive skills",
+    "3": "Constructs",
+    "4": "Traits"
+  },
+  "kinds": {
+    "1": "Active skill",
+    "2": "Passive skill",
+    "3": "Construct",
+    "4": "Trait"
+  },
+  "history": "Level",
+  "same": [
+    ["Armanent", "Armament"],
+    ["Kinetic Mana Heart", "Thermokinetic Mana Heart"]
+  ]
+}

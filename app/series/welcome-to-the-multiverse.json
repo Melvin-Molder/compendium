@@ -1,0 +1,17 @@
+{
+  "series": "Welcome to the Multiverse",
+  "hero": "Silas Renner",
+  "first": "Silas",
+  "pronouns": ["he", "him"],
+  "reader": "long-screens",
+  "stats": ["Strength", "Dexterity", "Agility", "Vitality", "Durability", "Endurance", "Mind", "Will", "Charisma", "Perception"],
+  "history": "Rarity",
+  "extra": {
+    "Creator of Fate": "Fey System class"
+  },
+  "same": [
+    ["Darje Lineage Evolution", "Darje Lineage"],
+    ["Terra-kinesis", "Terrakinesis"],
+    ["My Friend Sing My Praises", "My Friends Sing My Praises"]
+  ]
+}
