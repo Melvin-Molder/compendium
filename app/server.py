@@ -1482,6 +1482,9 @@ def patient(words, every=10):
 
 
 if __name__ == "__main__":
+    if not os.access(os.path.dirname(DB), os.W_OK | os.X_OK):
+        time.sleep(5)       # it is started again at once: keep the log readable
+        sys.exit(f"Compendium can't write to its data folder. On the machine it runs on, in the folder with compose.yml: sudo chown -R {os.getuid()}:{os.getgid()} data")
     ingest.run(log=lambda m: print(m, flush=True))
     threading.Thread(target=worker, daemon=True).start()
     import gemini

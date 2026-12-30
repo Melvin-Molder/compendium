@@ -11,7 +11,7 @@ services:
       - TZ=America/New_York
       - PYTHONUNBUFFERED=1
       - PYTHONDONTWRITEBYTECODE=1
-      - OLLAMA_URL=http://192.0.2.10:11434     # the machine Ollama runs on; leave out without Ollama
+      # - OLLAMA_URL=http://192.168.1.10:11434     # local AI, optional: the machine Ollama runs on
       # - LOGIN=none               # nobody has to sign in; only on your own network
       # Optional: sign in with Pocket ID, Authentik, Keycloak... (see Login in README.md)
       # - PUBLIC_URL=https://compendium.example.com
@@ -25,7 +25,7 @@ services:
       # - ABS_URL=http://audiobookshelf:13378
       # - ABS_API_KEY=
       # - STORYTELLER_USER=         # only needed when more than one person uses Storyteller
-      # - SERIES=First Series|Second Series     # which Storyteller series to take in
+      # - SERIES=First Series|Second Series     # only these Storyteller series; leave out for all
     volumes:
       - ./app:/app:ro
       - ./data:/data

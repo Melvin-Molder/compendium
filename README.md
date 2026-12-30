@@ -11,7 +11,45 @@ Working name, early days, no release yet.
 - **The book's own lines** are shown under each answer, picked without AI, so a wrong answer is easy to spot.
 - **Character sheet** for LitRPG: made from what the book prints, without AI. Each series is one file in `app/series`: Azarinth Healer, The Primal Hunter, Hell Difficulty Tutorial, Defiance of the Fall, Welcome to the Multiverse, The Wandering Inn, He Who Fights with Monsters, Mage Tank, The Legend of Randidly Ghosthound, Threadbare and Dungeon Crawler Carl. Another series usually needs only a new file, no code: [SERIES.md](SERIES.md) explains how. Files of your own go in the folder `series` next to the database.
 
-Python standard library only. Copy `compose.example.yml` to `compose.yml`, make a `data` folder that user 1000 can write to, and start it. Open the page right after the first start: whoever opens it first picks the password.
+## Setup
+
+You need [Docker](https://docs.docker.com/get-started/get-docker/) with Compose, and Git. There is nothing to build: it runs on the standard Python image and needs no other packages.
+
+1. Download it:
+
+   ```
+   git clone https://github.com/Melvin-Molder/compendium.git
+   cd compendium
+   ```
+
+2. Make your own settings file and the folder for your data:
+
+   ```
+   cp compose.example.yml compose.yml
+   mkdir data
+   ```
+
+   On Linux, also let the app write there: `sudo chown 1000:1000 data`
+
+3. Start it:
+
+   ```
+   docker compose up -d
+   ```
+
+4. Open `http://localhost:8200`, or the address of the machine it runs on with `:8200` behind it. Do this right away: whoever opens it first picks the password.
+5. Press "Add a book", choose an EPUB and pick the last chapter you finished.
+
+That is all for reading without AI. To add more:
+
+- **AI**: open Settings on the page. Claude or another server only needs its key or address there. For Ollama, set `OLLAMA_URL` in `compose.yml`.
+- **Audiobooks**: fill in the Storyteller and Audiobookshelf lines in `compose.yml`. From Storyteller it takes the finished readalouds that are part of a series. The first start then takes about 2 seconds per book, and the page opens after that.
+
+After a change in `compose.yml`, run `docker compose up -d` again.
+
+**Updating**: `git pull`, then `docker compose restart`. Your books and settings stay in `data`; copy that folder to keep a backup, with the app stopped.
+
+**It doesn't start?** `docker compose logs` says why.
 
 ## Login
 

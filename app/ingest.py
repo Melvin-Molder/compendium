@@ -14,7 +14,7 @@ import epub, series as rules, sheet
 
 ST = os.environ.get("ST_DATA", "/storyteller")
 DB = os.environ.get("COMPENDIUM_DB", "/data/compendium.db")
-SERIES = [s for s in os.environ.get("SERIES", "Azarinth Healer").split("|") if s]
+SERIES = [s for s in os.environ.get("SERIES", "").split("|") if s]      # empty: all of them
 
 SCHEMA = """
 create table if not exists book(id text primary key, title text, series text, pos real, duration real, stamp text);
@@ -395,7 +395,7 @@ def run(force=False, log=print):
         order by s.name,bs.position""").fetchall()
     changed = 0
     for bid, title, series, pos, fp, ad in rows:
-        if series not in SERIES:
+        if SERIES and series not in SERIES:
             continue
         if c.execute("select 1 from book where series=? and pos=? and source='epub'", (series, pos)).fetchone():
             log(f"skipped {series} {pos:g} from Storyteller: it was added by hand. Remove that one to get this one")
