@@ -1205,6 +1205,10 @@ def choices():
             "other": ai.other_models(), "ready": [e for e in ai.ENGINES if ai.ready(e)], "login": auth.state(), "ollama": ai.OLLAMA, "trials": trial.results()}
 
 
+class Server(ThreadingHTTPServer):
+    request_queue_size = 128        # Python's own 5 drops visitors when many requests come at once
+
+
 class H(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     timeout = 120
@@ -1490,4 +1494,4 @@ if __name__ == "__main__":
     import gemini
     gemini.start(sys.modules[__name__])
     auth.hello()
-    ThreadingHTTPServer(("0.0.0.0", 8200), H).serve_forever()
+    Server(("0.0.0.0", 8200), H).serve_forever()
