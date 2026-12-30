@@ -10,35 +10,62 @@ It works with other books too. The character sheet is the only part made just fo
 
 ## What it does
 
-- **Ask**: "Who is this again?", "Why did they leave the city?" The lines from the book are shown under each answer, so you can check it yourself.
-- **People**: who everyone is and what they've done so far.
-- **Story**: a summary of each chapter you've finished, for when you pick a book up again after a break.
-- **Sheet**: the main character's level, class, skills and stats at your point in the story. It is read from the messages in the book, without AI.
+- **Ask** a question about the story, such as "Who is this again?" The lines from the book are shown under each answer, so you can check it yourself.
+- **Catch up** after a break, or go over the last chapter (the last 15 minutes in an audiobook).
+- **People** shows who everyone is and what they've done so far.
+- **Story** has a summary of each chapter you've finished.
+- **Tap a name** of a person, place or thing to see what you know about it so far.
+- **Sheet** shows the main character's levels, skills and stats at your point in the story. Tap one to see how it grew. Main characters from your other series are there too, each at your own place in their story.
 
-## What it works with
+What you need for each:
+
+| | Without AI | With AI |
+|---|---|---|
+| Character sheet, for the [series below](#supported-books) | Yes | Yes |
+| Questions | Finds the matching lines | Answers, with the lines below |
+| Catching up, people, places and things, chapter summaries | No | Yes |
+
+## Supported books
+
+**Everything except the character sheet works with any book**, LitRPG or not:
 
 - **Ebooks**: any EPUB without copy protection. Add it on the page and pick the last chapter you finished.
 - **Audiobooks**, optional: with [Storyteller](https://storyteller-platform.gitlab.io/storyteller/), [Audiobookshelf](https://www.audiobookshelf.org/) or both, it follows your progress by itself, down to the sentence.
-- **AI**, optional: a local model through [Ollama](https://ollama.com), Claude with your own key, or any server that works like OpenAI's (LM Studio, llama.cpp, most cloud services). With an online service, parts of the book are sent there and you may be charged for it.
-- **No AI**: you can still search the part you've read and use the character sheet. The summaries and the people list need AI.
 
-## Character sheets
+**The character sheet needs rules for each series**, because every author writes status screens differently. These 11 series have them. The numbers are the books it was tested on. Later books may work too, as long as the author keeps the same layout.
 
-These series have one:
+Full sheets, for books that print their numbers regularly:
 
-- Azarinth Healer
-- Defiance of the Fall
-- Dungeon Crawler Carl
-- He Who Fights with Monsters
-- Hell Difficulty Tutorial
-- The Legend of Randidly Ghosthound
-- Mage Tank
-- The Primal Hunter
-- Threadbare
-- The Wandering Inn
-- Welcome to the Multiverse
+| Series | Books | On the sheet | Good to know |
+|---|---|---|---|
+| Azarinth Healer | 1–7 | Classes, levels, stats, skills, kills | |
+| The Primal Hunter | 1–15 | Class, profession and race levels, stats, skills, kills | |
+| Hell Difficulty Tutorial | 1–6 | Level, stats, skills, constructs, traits, kills | Some skills never get a description in the books |
+| Welcome to the Multiverse | 1–12 | Levels, stats, skills, titles | New skills and titles appear at the next full status screen |
+| Defiance of the Fall | 1–17 | Levels, stats, Dao, skills, titles | Levels and stats change only at a full status screen. Old skills can stay listed in later books |
+| Mage Tank | 1–5 | Level, stats, skills, evolutions, achievements | Book 5 has no full status screen, so the level stays where it was |
+| The Legend of Randidly Ghosthound | 1 | Stats, Soulskill, skills | |
 
-Is yours missing? You can usually add a series with one small file and no programming. [SERIES.md](SERIES.md) explains how, and contributions are welcome.
+Partial sheets, for books that print less:
+
+| Series | Books | On the sheet | Good to know |
+|---|---|---|---|
+| The Wandering Inn | 1–19 | Erin's classes, levels and skills | Only what is announced: the books never print a full list |
+| He Who Fights with Monsters | 1–13 | Attributes, abilities, ranks | The last full status screen is in book 6, so little changes after that |
+| Threadbare | 1 | Jobs and skills with their levels | No attributes. A few gains are missing because the story never gives the number |
+| Dungeon Crawler Carl | 1–8 | Level, class, achievements, some skills | Stats are last printed early in book 3 |
+
+Is your series missing? You can usually add it with one small file and no programming. [SERIES.md](SERIES.md) explains how, and contributions are welcome. It does need a book that prints its numbers: series such as Cradle or Mother of Learning don't print enough for a sheet, but everything else works for them.
+
+## Supported AI
+
+AI is optional, and you choose it on the page:
+
+- **Local**, through [Ollama](https://ollama.com). Nothing leaves your network.
+- **Claude**, with your own key.
+- **Any server that works like OpenAI's**, such as LM Studio, llama.cpp and most cloud services.
+
+With an online service, parts of the book are sent there and you may be charged for it. You can use one AI for questions and another for preparing books. [Choosing an AI](#choosing-an-ai) has more.
 
 ## Setup
 
