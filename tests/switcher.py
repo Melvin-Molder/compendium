@@ -25,7 +25,7 @@ with sync_playwright() as p:
     ask("First question"); pg.click("[data-tab=sheet]")
     pg.click("[data-who]"); shot(); pg.click(f"dialog [data-visit='{who.index(other)}']"); ready(other["series"]); shot()
     ok("other character", name() == other["name"], name()); ok("at the place reached", pg.evaluate("S.book.pos") == other["pos"]); ok("way back", live["name"] in pg.inner_text("#back"))
-    ok("a cover or portrait is drawn", pg.evaluate("[...document.querySelectorAll('.hero img')].every(i=>i.complete&&i.naturalWidth>0)")); ok("no cover for a made-up book", pg.request.get(sys.argv[1].rstrip("/") + "/cover/..%2f..").status == 404)
+    pg.wait_for_function("[...document.querySelectorAll('.hero img')].every(i=>i.complete)"); ok("a cover or portrait is drawn", pg.evaluate("[...document.querySelectorAll('.hero img')].every(i=>i.naturalWidth>0)")); ok("no cover for a made-up book", pg.request.get(sys.argv[1].rstrip("/") + "/cover/..%2f..").status == 404)
     pg.click("[data-tab=ask]"); ok("own chat", "First question" not in pg.inner_text("#p-ask")); ask("Second question")
     ok("other series asked, without the earlier chat", sent[-1]["book"] == other["book"] and sent[-1]["history"] == [], sent[-1])
     pg.click("[data-tab=sheet]"); pg.click("[data-spot]"); shot(); ok("no spoiler warning at a place already reached", "spoilers" not in pg.inner_text("#pw"), pg.inner_text("#pw"))

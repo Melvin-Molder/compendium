@@ -623,16 +623,17 @@ def lv(l):
 
 
 def sheet_text(sh, hit):
-    ranks = sh.get("style") == "ranks"
+    ranks = bool(sh.get("style"))
     how = lambda s: (s["rarity"] or "no rarity").lower() if ranks else lv(s["lvl"])
     o = [f"{sh['name']}'s character sheet:"]
     o += [f"- {c.get('label') or 'Class ' + str(c['slot'])}: {c['name']}, level {c['lvl']}" for c in sh["classes"]]
     o.append("- Stats: " + ", ".join(f"{k} {x['value']}" for k, x in sh["stats"].items()))
+    o += [f"- {k}: {x}" for k, x in sh.get("facts", {}).items()]
     if hit:
         o += [f"- {s['name']} ({s['type'] or 'General'}, {how(s)}): {s['desc'][-1]['text'] if s['desc'] else ''}" for s in hit]
     else:
-        kinds = [("Class skills", 1), ("Profession skills", 2), ("Race skills", 3), ("Titles, blessing and bloodline", 0)] if ranks else [("Skills", None)]
-        o += [f"- {t}: " + ", ".join(s["name"] + (f" ({how(s)})" if not ranks or s["rarity"] else "") for s in sh["skills"] if k is None or s["slot"] == k) for t, k in kinds]
+        kinds = [("Class skills", 1), ("Profession skills", 2), ("Race skills", 3), ("Titles, blessing and bloodline", 0)] if sh.get("style") == "ranks" else [*((n, k) for k, n in sh["groups"]), ("Titles", 0)] if ranks else [("Skills", None)]
+        o += [f"- {t}: " + ", ".join(s["name"] + (f" ({how(s)})" if not ranks or s["rarity"] else "") for s in sh["skills"] if k is None or s["slot"] == k) for t, k in kinds if not sh.get("groups") or any(s["slot"] == k for s in sh["skills"])]
     return "\n".join(o)
 
 

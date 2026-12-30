@@ -9,7 +9,7 @@ Working name, early days, no release yet.
 - **AI**, your choice, set on the page: local through [Ollama](https://ollama.com), Claude with your own key, or any server with an OpenAI-style address (LM Studio, llama.cpp, most cloud services). Answering questions and preparing books are separate choices.
 - **No AI** works too: search finds the book's own lines, up to your place.
 - **The book's own lines** are shown under each answer, picked without AI, so a wrong answer is easy to spot.
-- **Character sheet** for LitRPG: needs rules per series. There are two kinds so far: skills with levels (Azarinth Healer) and skills with rarities on a status screen (The Primal Hunter).
+- **Character sheet** for LitRPG: needs rules per series. There are three kinds so far: skills with levels (Azarinth Healer), skills with rarities (The Primal Hunter), and whole status screens (Hell Difficulty Tutorial, Defiance of the Fall). The last kind is described as plain data in `app/screens.py`, so a similar series mostly needs a new entry there. `tests/screens_check.py` compares a sheet with every screen in the books.
 
 Python standard library only. Copy `compose.example.yml` to `compose.yml`, make a `data` folder that user 1000 can write to, and start it. There is no login yet, so don't put it on the internet.
 

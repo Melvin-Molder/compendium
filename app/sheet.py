@@ -1,7 +1,7 @@
 """Character sheet: reads the book's own stat blocks and 'ding' messages into
 timed events, then folds only the events heard so far into a sheet."""
 import re
-import ranks
+import ranks, screens
 
 LVL = r"(?:(\d)(?:st|nd|rd|th)[ -]?(?:tier )?)?(?:lvl|level)\.? ?(\d[\d,]*)"
 NAME = r"([A-Z][^\n–:“”‘]*?)"
@@ -10,6 +10,8 @@ STATS = ["Vitality", "Endurance", "Strength", "Dexterity", "Intelligence", "Wisd
 POOLS = ["Health", "Stamina", "Mana"]
 HERO = {"Azarinth Healer": ("Ilea Spears", "Ilea"), "The Primal Hunter": ("Jake Thayne", "Jake")}
 SHE = {"Azarinth Healer": ("she", "her"), "The Primal Hunter": ("he", "him")}
+HERO.update({k: (v["name"], v["first"]) for k, v in screens.SERIES.items()})     # a full status screen every so often: screens.py
+SHE.update({k: v["pron"] for k, v in screens.SERIES.items()})
 RANKED = {"The Primal Hunter"}      # skills have a rarity instead of a level: ranks.py reads these
 
 
@@ -28,6 +30,8 @@ def level(tier, n):
 
 def parse(paras, series):
     """paras: [(idx, chap, rel, text)] of one book -> [(idx, chap, rel, kind, data)]"""
+    if series in screens.SERIES:
+        return screens.parse(paras, series)
     if series in RANKED:
         return ranks.parse(paras, HERO[series][1], HERO[series][0])
     first = HERO[series][1]
@@ -146,6 +150,8 @@ def describe(T, i, name, lv, rest, add, typ=None):
 
 def fold(events, series):
     """events: [(where, kind, data)] already cut at the listener's position."""
+    if series in screens.SERIES:
+        return screens.fold(events, series)
     if series in RANKED:
         return ranks.fold(events, HERO[series][0])
     classes, skills, stats, options, kills = {}, {}, {}, {}, []

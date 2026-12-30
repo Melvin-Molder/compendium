@@ -17,6 +17,7 @@
 !/app/gemini.py
 !/app/sheet.py
 !/app/ranks.py
+!/app/screens.py
 !/app/index.html
 !/app/icon.svg
 !/tests/
