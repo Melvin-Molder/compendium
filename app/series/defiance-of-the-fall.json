@@ -1,0 +1,32 @@
+{
+  "series": "Defiance of the Fall",
+  "hero": "Zachary Atwood",
+  "first": "Zac",
+  "pronouns": ["he", "him"],
+  "reader": "screens",
+  "stats": ["Strength", "Dexterity", "Endurance", "Vitality", "Intelligence", "Wisdom", "Luck"],
+  "facts": ["Race", "Alignment", "Core", "Free Points", "Nexus Coins"],
+  "sections": {
+    "dao": 2,
+    "titles": 0,
+    "limited titles": 0
+  },
+  "groups": {
+    "2": "Dao",
+    "1": "Skills"
+  },
+  "kinds": {
+    "0": "Title",
+    "1": "Skill",
+    "2": "Dao"
+  },
+  "history": "Stage",
+  "forms": true,
+  "not_titles": "Gate of |Core$",
+  "same": [
+    ["Demon Slayer", "Demon Slayer I"],
+    ["Monarch-Select", "Monarch Select", "Sovereign-Select"],
+    ["Cosmic Introduction", "Cosmic Entity"],
+    ["Arcadia’s Judgement", "Arcadia’s Judgment"]
+  ]
+}

@@ -10,7 +10,7 @@ from html.parser import HTMLParser
 from urllib.parse import unquote
 import xml.etree.ElementTree as ET
 
-import epub, sheet
+import epub, series as rules, sheet
 
 ST = os.environ.get("ST_DATA", "/storyteller")
 DB = os.environ.get("COMPENDIUM_DB", "/data/compendium.db")
@@ -41,6 +41,7 @@ create table if not exists markdone(book text primary key, stamp text);
 create table if not exists place(book text primary key, done int, at int);
 create table if not exists wanted(book text primary key, at int);
 create table if not exists setting(k text primary key, v text);
+create table if not exists rules(book text primary key, stamp text);
 """
 
 BLOCK = {"p", "div", "li", "h1", "h2", "h3", "h4", "h5", "h6", "tr", "td", "blockquote", "section", "br"}
@@ -204,6 +205,13 @@ def read_epub(path, audio_dir):
             sents.append([para0 + p, len(chapters) - 1, times.get(i), t])
         para0 += d.para + 1
 
+    out = set(strays([s[2] and s[2][0] for s in sents]))
+    if out:
+        sents = [s for i, s in enumerate(sents) if i not in out]
+        used = sorted({s[1] for s in sents})        # a title page on its own is no chapter
+        chapters = [chapters[i] for i in used]
+        for s in sents:
+            s[1] = used.index(s[1])
     # Sentences without audio inherit the end of the NEXT timed one (later = safer).
     nxt = (total, total)
     for s in reversed(sents):
@@ -216,6 +224,14 @@ def read_epub(path, audio_dir):
         rel = max(rel, s[2][1])
         s.append(rel)
     return total, chapters, sents
+
+
+def strays(starts):
+    """Lines at the front of a book that were matched to the wrong end of the audio, such as a title page to the closing credits: the text
+    right after them is more than ten minutes earlier. Left in, they would push the whole book to that time, since time never runs back.
+    They are left out and not moved forward: a contents list or a blurb can hold spoilers."""
+    t = [(i, s) for i, s in enumerate(starts[:120]) if s is not None]
+    return [i for n, (i, s) in enumerate(t) if i < 60 and len(t) > n + 50 and s > sorted(x for _, x in t[n + 1:n + 51])[25] + 600]
 
 
 def read_marks(path, audio_dir):
@@ -242,8 +258,41 @@ def read_marks(path, audio_dir):
     return [(*k, v) for k, v in out.items()]
 
 
+def paragraphs(rows):
+    """Sentences (paragraph, chapter, heard at, text) -> [[last sentence, chapter, heard at, text]] for the character sheet"""
+    out = []
+    for k, (para, chap, rel, text) in enumerate(rows):
+        if out and out[-1][4] == para:
+            p = out[-1]
+            p[0], p[2], p[3] = k, rel, p[3] + " " + text
+        else:
+            out.append([k, chap, rel, text, para])
+    return out
+
+
+def events(c, bid, series, pos, paras):
+    """What the character sheet of a book is made from"""
+    c.execute("delete from event where book=?", (bid,))
+    c.execute("delete from rules where book=?", (bid,))
+    if series in rules.ALL:
+        c.executemany("insert into event values(?,?,?,?,?,?,?)",
+                      [(series, bid, e[0], e[1], e[2], e[3], json.dumps(e[4], ensure_ascii=False)) for e in sheet.parse(paras, series, pos)])
+        c.execute("insert into rules values(?,?)", (bid, rules.stamp(rules.ALL[series])))
+
+
+def renew(c, log=print):
+    """Sheets whose rules changed are made again from the sentences that are already here; the books aren't imported again"""
+    have = dict(c.execute("select book,stamp from rules").fetchall())
+    for bid, series, pos in c.execute("select id,series,pos from book").fetchall():
+        if have.get(bid) != (rules.stamp(rules.ALL[series]) if series in rules.ALL else None):
+            rows = c.execute("select para,chap,rel,text from sent where book=? order by idx", (bid,)).fetchall()
+            with c:
+                events(c, bid, series, pos, paragraphs(rows))
+            log(f"character sheet made again for {series} {pos:g}")
+
+
 def store(c, bid, title, series, pos, stamp, total, chapters, sents, source="storyteller"):
-    for t in ("chapter", "sent", "event"):
+    for t in ("chapter", "sent"):
         c.execute(f"delete from {t} where book=?", (bid,))
     c.execute("delete from passage_fts where rowid in (select id from passage where book=?)", (bid,))
     c.execute("delete from passage where book=?", (bid,))
@@ -253,16 +302,7 @@ def store(c, bid, title, series, pos, stamp, total, chapters, sents, source="sto
     for k, t in enumerate(chapters):
         r = [s for s in sents if s[1] == k]
         c.execute("insert into chapter values(?,?,?,?,?)", (bid, k, t, r[0][2][0], r[-1][4]))
-    if series in sheet.HERO:
-        paras = []
-        for k, r in enumerate(sents):
-            if paras and paras[-1][4] == r[0]:
-                p = paras[-1]
-                p[0], p[2], p[3] = k, r[4], p[3] + " " + r[3]
-            else:
-                paras.append([k, r[1], r[4], r[3], r[0]])
-        c.executemany("insert into event values(?,?,?,?,?,?,?)",
-                      [(series, bid, e[0], e[1], e[2], e[3], json.dumps(e[4], ensure_ascii=False)) for e in sheet.parse(paras, series)])
+    events(c, bid, series, pos, paragraphs((s[0], s[1], s[4], s[3]) for s in sents))
     i = 0
     while i < len(sents):
         j, words = i, 0
@@ -334,7 +374,7 @@ def remove_epub(bid):
             if not c.execute("select 1 from book where id=? and source='epub'", (bid,)).fetchone():
                 return False
             c.execute("delete from passage_fts where rowid in (select id from passage where book=?)", (bid,))
-            for t in ("chapter", "sent", "passage", "event", "note", "bio", "biodone", "edit", "editdone", "thing", "thingdone", "moment", "momentdone", "place", "wanted"):
+            for t in ("chapter", "sent", "passage", "event", "note", "bio", "biodone", "edit", "editdone", "thing", "thingdone", "moment", "momentdone", "place", "wanted", "rules"):
                 c.execute(f"delete from {t} where book=?", (bid,))
             c.execute("delete from book where id=?", (bid,))
     finally:
@@ -344,6 +384,7 @@ def remove_epub(bid):
 
 def run(force=False, log=print):
     c = opened()
+    renew(c, log)
     if not os.path.exists(f"{ST}/storyteller.db"):      # Storyteller is optional
         return 0
     st = sqlite3.connect(f"file:{ST}/storyteller.db?mode=ro", uri=True, timeout=30)

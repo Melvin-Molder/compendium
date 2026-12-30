@@ -4,9 +4,9 @@ at that moment. Just before each screen shows how well the messages in between w
 A paragraph file is {"series", "pos", "paras": [[idx, chap, rel, text], ...]} for one book, outside this repository."""
 import glob, json, os, re, sys
 sys.path.insert(0, sys.argv[1]); sys.dont_write_bytecode = True
-import screens
+import series as rules, sheet
 folder, series = sys.argv[2:4]
-cfg = screens.SERIES[series]
+cfg = rules.ALL[series]
 books = sorted((json.load(open(f, encoding="utf8")) for f in glob.glob(folder + "/*.json") if re.sub(r"\W+", "_", series) + "__" in f), key=lambda b: b["pos"])
 flat = lambda s: re.sub(r"[^a-z0-9]", "", s.lower())
 same = {flat(n): flat(g[0]) for g in cfg["same"] for n in g}
@@ -128,17 +128,17 @@ def mine(sh):
     return o
 
 
-if cfg.get("long"): raw, mine = raw_long, mine_long
+if cfg["reader"] == "long-screens": raw, mine = raw_long, mine_long
 ev, bad, seen, lines, pre, pre_ok, prev = [], 0, 0, 0, 0, 0, {}
 lost = {}
 for b in books:
     P = [p[3] for p in b["paras"]]
-    got = [([b["pos"], e[1], e[2]], e[3], e[4], e[0]) for e in screens.parse(b["paras"], series)]
+    got = [([b["pos"], e[1], e[2]], e[3], e[4], e[0]) for e in sheet.parse(b["paras"], series)]
     starts = [i for i, t in enumerate(P) if re.match(r"\[?Name: " + cfg["name"], t)]
     got_screens = [k for k, e in enumerate(got) if e[1] == "screen"]
     if len(starts) != len(got_screens): print(f"!! book {b['pos']:g}: {len(starts)} screens, {len(got_screens)} read")
     for i, k in zip(starts, got_screens):
-        r, before, now = raw(P, i), mine(screens.fold(ev + [e[:3] for e in got[:k]], series)), mine(screens.fold(ev + [e[:3] for e in got[:k + 1]], series))
+        r, before, now = raw(P, i), mine(sheet.fold(ev + [e[:3] for e in got[:k]], series)), mine(sheet.fold(ev + [e[:3] for e in got[:k + 1]], series))
         seen += 1; lines += len(r)
         wrong = {x: (v, now.get(x)) for x, v in r.items() if now.get(x) != v and not (x == "class" and v in ("unavailable", "") and now.get(x) == "noclassyet")}
         kinds = {x[0] for x in r if x[1:2] == " "}
@@ -153,7 +153,7 @@ for b in books:
 print(f"{series}: {seen} screens, {lines} lines compared, {bad} screens with a difference")
 print(f"just before a screen: {pre_ok} of {pre} levels and stages already right")
 if "-v" in sys.argv: print("\n".join(f"  {k}: {', '.join(v)}" for k, v in lost.items()))
-sh = screens.fold(ev, series)
+sh = sheet.fold(ev, series)
 print("end:", [(c["label"], c["name"], c["lvl"], c["was"]) for c in sh["classes"]], sh["facts"], "| kills", len(sh["kills"]))
 print("no text:", sum(not s["desc"] for s in sh["skills"]), "of", len(sh["skills"]))
 if "-v" in sys.argv:

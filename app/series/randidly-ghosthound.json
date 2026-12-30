@@ -1,0 +1,45 @@
+{
+  "series": "The Legend of Randidly Ghosthound", "also": ["Randidly Ghosthound"],
+  "hero": "Randidly Ghosthound", "first": "Randidly", "pronouns": ["he", "him"],
+  "reader": "messages",
+  "about": "A full sheet every few chapters and a message for each skill level in between. He has no class or level for now, so his Soulskill stands at the top.",
+  "rows": ["Soulskill"],
+  "stats": {"Vitality": ["Vit"], "Endurance": ["End"], "Strength": ["Str"], "Agility": ["Agi"], "Perception": ["Per"], "Reaction": ["Rea"], "Resistance": ["Res"], "Willpower": ["Will"], "Intelligence": ["Int"], "Wisdom": ["Wis"], "Control": ["Con"], "Focus": ["Foc"]},
+  "facts": ["Class", "Level", "Health", "Mana", "Stamina"],
+  "ignore_in_names": [" (Un)", " (U)", " (R)"],
+  "skip": ["None", "---", "N/A"],
+  "groups": [
+    {"id": "active", "name": "Active", "one": "Active skill"}, {"id": "attack", "name": "Attack skills", "one": "Attack skill"}, {"id": "boost", "name": "Boosts", "one": "Boost"},
+    {"id": "passive", "name": "Passive", "one": "Passive skill"}, {"id": "resist", "name": "Resistances", "one": "Resistance"}, {"id": "utility", "name": "Utility", "one": "Utility skill"},
+    {"id": "unique", "name": "Unique", "one": "Unique skill"}, {"id": "skill", "name": "Skills", "one": "Skill"}
+  ],
+  "sheet": {
+    "start": "Randidly Ghosthound",
+    "item": ["{name} Lvl {level}", "{name} Lv {level}", "{name} (U)"],
+    "sections": {
+      "Skills": {"group": "skill", "split": "|"}, "Basic": {"group": "skill", "split": "|"}, "Stamina": {"group": "skill", "split": "|"}, "Mana": {"group": "skill", "split": "|"},
+      "Crafting": {"group": "utility", "split": "|"}, "Utility": {"group": "utility", "split": "|"}, "Passive": {"group": "passive", "split": "|"}, "Active": {"group": "active", "split": "|"},
+      "Resistances": {"group": "resist", "split": "|"}, "Attack Skills": {"group": "attack", "split": "|"}, "Boosts": {"group": "boost", "split": "|"}, "Unique": {"group": "unique", "split": "|"}
+    },
+    "lines": [
+      {"is": "row", "row": "Soulskill", "line": ["Soulskill: {name} Lvl {level}", "Soul Skill: {name} Lvl {level}"]},
+      {"is": "stat", "line": ["{stat}: {number}", "{stat}: {number} [{any}]"]},
+      {"is": "fact", "line": "{fact=Class|Level}: {text}"},
+      {"is": "fact", "fact": "Health", "line": ["Health(/R per hour): {any}/{number} {any}", "Health(/R per hour): {number} ({any})"]},
+      {"is": "fact", "fact": "Mana", "line": ["Mana(/R per hour): {any}/{number} {any}", "Mana(/R per hour): {number} ({any})"]},
+      {"is": "fact", "fact": "Stamina", "line": ["Stam(/R per min): {any}/{number} {any}", "Stam(/R per min): {number} ({any})"]},
+      {"is": "fact", "fact": "Equipment", "line": "Equipment: {text}"}
+    ]
+  },
+  "messages": [
+    {"is": "skill", "group": "skill", "or_row": true, "line": ["Congratulations! Your Skill {name} has grown to Level {level}", "Congratulations! Your Soul Path {name} has finally reached Level {level}", "Congratulations! Your Skill {name} has reached Level {level}", "Congratulations! Your Skill {name} has improved to Level {level}"]},
+    {"is": "skill", "group": "skill", "line": ["Congratulations! You have learned the Skill {name} Level {level}", "Congratulations! You have learned the {any=active|passive} Skill {name} Level {level}", "Congratulations! Due to your repeated actions, you have learned the Skill {name} Level {level}", "Congratulations! You have learned the Skill {name} (U)", "You have learned the Skill {name} (U)"]},
+    {"is": "row", "row": "Soulskill", "line": ["Congratulations! You have unlocked the Soulskill {name} Level {level}", "{name=Green Spear Mastery} has reached Level {level}! {any}"]},
+    {"is": "skill", "group": "skill", "known": true, "line": "{name} Level {was} had increased to Level {level}"},
+    {"is": "text", "line": "{name}: {text}"}
+  ],
+  "examples": [
+    {"lines": ["Randidly Ghosthound", "Class: ---", "Mana(/R per hour): 17 (6.75)", "Vit: 12 [+2]", "Strength: 9", "Skills", "Soulskill: Quiet Broom Mastery Lvl 20", "Active: Sweeping Lvl 3 | Dusting Lvl 2", "He nodded and went on.", "Congratulations! Your Skill Sweeping has grown to Level 4!", "Congratulations! Your Skill Quiet Broom Mastery has grown to Level 21!"],
+     "gives": {"levels": {"Quiet Broom Mastery": 21}, "stats": {"Vitality": 12, "Strength": 9}, "skills": {"Sweeping": "4", "Dusting": "2"}}}
+  ]
+}

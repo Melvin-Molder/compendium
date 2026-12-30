@@ -3,6 +3,7 @@
 !/.gitignore
 !/.gitattributes
 !/README.md
+!/SERIES.md
 !/compose.example.yml
 !/app/
 /app/*
@@ -19,6 +20,12 @@
 !/app/ranks.py
 !/app/screens.py
 !/app/longscreens.py
+!/app/messages.py
+!/app/series.py
+!/app/try_series.py
+!/app/series/
+/app/series/*
+!/app/series/*.json
 !/app/index.html
 !/app/icon.svg
 !/tests/

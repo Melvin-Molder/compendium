@@ -1,42 +1,9 @@
 """Character sheet for books that print the whole status screen every so often: "Name: ..., Level: ..., Strength: ...,
-Skills: ...". One set of rules for all of them; what differs per series is plain data in SERIES.
+Skills: ...". One set of rules for all of them; what differs per series is in a file of app/series.
 Same two steps as sheet.py: parse() finds timed events, fold() uses only those heard so far.
 A screen is one event, timed at its last line, so nothing of it shows before all of it has been heard."""
 import re
-import longscreens
 
-SERIES = {
-    "Hell Difficulty Tutorial": {
-        "name": "Nathaniel Gwyn", "first": "Nathaniel", "pron": ("he", "him"),
-        "stats": ["Mana", "Constitution", "Strength", "Dexterity"],
-        "facts": ["Title", "Subclass", "Floor", "Mana stage", "Skill Points", "Stat Points", "Shards"],
-        "sections": {"skills": 1, "active skills": 1, "passive skills": 2, "constructs": 3, "traits": 4},
-        "groups": {1: "Active skills", 2: "Passive skills", 3: "Constructs", 4: "Traits"},
-        "kinds": {1: "Active skill", 2: "Passive skill", 3: "Construct", 4: "Trait"},
-        "history": "Level",
-        # one thing under names that changed over time (or a misprint), oldest first
-        "same": [["Armanent", "Armament"], ["Kinetic Mana Heart", "Thermokinetic Mana Heart"]],
-    },
-    "Defiance of the Fall": {
-        "name": "Zachary Atwood", "first": "Zac", "pron": ("he", "him"),
-        "stats": ["Strength", "Dexterity", "Endurance", "Vitality", "Intelligence", "Wisdom", "Luck"],
-        "facts": ["Race", "Alignment", "Core", "Free Points", "Nexus Coins"],
-        "sections": {"dao": 2, "titles": 0, "limited titles": 0},
-        "groups": {2: "Dao", 1: "Skills"},
-        "kinds": {0: "Title", 1: "Skill", 2: "Dao"},
-        "history": "Stage",
-        "forms": True,          # a class and level of its own for each race he can take on
-        "not_titles": r"Gate of |Core$",
-        "same": [["Demon Slayer", "Demon Slayer I"], ["Monarch-Select", "Monarch Select", "Sovereign-Select"], ["Cosmic Introduction", "Cosmic Entity"],
-                 ["Arcadia’s Judgement", "Arcadia’s Judgment"]],
-    },
-    "Welcome to the Multiverse": {
-        "name": "Silas Renner", "first": "Silas", "pron": ("he", "him"), "long": True,      # one item per line under headings: longscreens.py
-        "stats": longscreens.STATS.split("|"), "history": "Rarity",
-        "extra": {"Creator of Fate": "Fey System class"},        # levels next to class and occupation
-        "same": [["Darje Lineage Evolution", "Darje Lineage"], ["Terra-kinesis", "Terrakinesis"], ["My Friend Sing My Praises", "My Friends Sing My Praises"]],
-    },
-}
 RARE = r"(?:(?:lower|low|mid|upper|high|unique) )?(?:common|uncommon|rare|epic|arcane|legendary)"
 STAGE = "Early|Middle|High|Late|Peak"
 DASH = r" ?[-–] ?"
@@ -125,11 +92,9 @@ def screen(T, i, cfg):
     return last, d
 
 
-def parse(paras, series):
+def parse(paras, cfg):
     """paras: [(idx, chap, rel, text)] of one book -> [(idx, chap, rel, kind, data)]"""
-    if SERIES[series].get("long"):
-        return longscreens.parse(paras, SERIES[series])
-    cfg, T, ev, skip = SERIES[series], [p[3] for p in paras], [], -1
+    T, ev, skip = [p[3] for p in paras], [], -1
 
     def add(i, kind, **d):
         ev.append((paras[i][0], paras[i][1], paras[i][2], kind, d))
@@ -194,11 +159,8 @@ def parse(paras, series):
     return ev
 
 
-def fold(events, series):
+def fold(events, cfg):
     """events: [(where, kind, data)] already cut at the listener's position."""
-    cfg = SERIES[series]
-    if cfg.get("long"):
-        return longscreens.fold(events, cfg)
     chain = {key(n): (g, i) for g in cfg["same"] for i, n in enumerate(g)}
     classes, skills, forms, kills, texts, gone, facts, form = {}, {}, {}, [], {}, [], {}, None
 
