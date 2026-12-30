@@ -18,6 +18,7 @@
 !/app/sheet.py
 !/app/ranks.py
 !/app/screens.py
+!/app/longscreens.py
 !/app/index.html
 !/app/icon.svg
 !/tests/

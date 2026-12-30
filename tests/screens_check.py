@@ -52,6 +52,68 @@ def raw(P, i):
     return o
 
 
+HEAD = {"Titles": "N", "Permanent": "N", "Competitive": "N", "Inheritance": "N", "Evolutions": "E", "Skills": "S", "Trade skills": "W", "Trade Skills": "W", "Active Abilities": "A", "Passive Abilities": "A", "Primal Abilities": "A",
+        "Spells": "A", "Core Spells": "A", "Common Spells": "A", "Uncommon Spells": "A", "Unslotted Spells": "A", "Unslotted Abilities": "A", "Inactive Ability": "A",
+        "Traits": None, "Forerunner Abilities": None, "Forerunner Traits": None, "Inheritor I": None, "Inheritor II": None, "Boons": None, "Active Quests": None, "Stats": None, "Gear": None, "Stat gains per level": None}
+TIERS = ("common", "uncommon", "rare", "epic", "legendary", "ascendant", "basic")
+
+
+def name_long(n):
+    for d in ("\u2014", "\u2013", "- "): n = n.split(d)[0]
+    w = n.replace(":", " ").split()
+    if len(w) > 1 and not w[-1].strip("IVX"): w.pop()
+    return canon(" ".join(w))
+
+
+def raw_long(P, i):
+    """The same for screens with one item per line under headings"""
+    o, sec, who = {}, None, None
+    for t in P[i + 1:i + 340]:
+        t = t.strip()
+        if t.startswith(("Urg", "-Urg", "___", "Chapter", "Interlude")) or "\u201c" in t or " I " in t: break
+        h = t.strip(":- ")
+        if h in HEAD: sec = HEAD[h]; continue
+        if h.endswith("Shards") or h.startswith(("Items of", "Storage")): sec = None; continue
+        a, _, v = t.partition(":")
+        if ">>" in v and sec != "A" and "Level" not in t: v = v.rpartition(">>")[2]; t = a + ": " + v.strip()
+        first = v.strip().split("/")[0].split(" ")[0].replace(",", "")
+        if a in cfg["stats"] and first.isdigit(): o.setdefault(a, int(first)); continue
+        if a in ("Class", "Occupation", "Fey System class"): who = a
+        if who and "Level" in t and (a == who or a == "Level") and "Level" not in a[5:]:
+            n = [x.strip("(),.") for x in t.split("Level", 1)[1].replace(":", " ").split()]
+            n = [int(x) for x in n if x.isdigit()][:2]
+            if n and n != [0]: o["L " + who] = n[-1] if ">>" in t else n[0]; who = None
+            continue
+        w = t.lstrip("0123456789.)- ")
+        if sec in ("S", "W") and not w.startswith("Feat"):
+            for n in re.split(r"(?<=\d)(?=[A-Z])", w):
+                p = n.replace(":", " ").split("/")[0].split()
+                if p[-1].isdigit(): o[sec + " " + name_long(" ".join(p[:-1]))] = int(p[-1])
+        elif sec == "A" and "(" in w:
+            n, _, r = w.partition("(")
+            if n.startswith("Inheritance"): n = n.partition(":")[2]
+            if ">>" in r: r = r.split()[0] + " " + r.rpartition(">>")[2]
+            r = r.split(")")[0].split(",")[0].replace("%", "").replace("-", " ").replace("+", " ").split()
+            if r and r[0].lower() in TIERS: o.setdefault("A " + name_long(n), " ".join(r[:2] if len(r) > 1 and r[1].isdigit() else r[:1]).lower())
+        elif sec == "N" and t:
+            n = w.partition("(")[0].partition("+")[0]
+            for g in ("- gain", "- Dungeon", "- +"): n = n.partition(g)[0]
+            n = n.strip(" -:\u2014\u2013")
+            if ": " in n and not n.startswith(("Mark", "Blood Brother", "Inspiration")): n = n.partition(": ")[0]
+            o["N " + "".join(x for x in n.lower() if x.isalnum())[:14]] = 1
+    return o
+
+
+def mine_long(sh):
+    o = {k: v["value"] for k, v in sh["stats"].items()}
+    o.update({"L " + ("Fey System class" if c["slot"] == 3 else ["", "Class", "Occupation"][c["slot"]]): c["lvl"] for c in sh["classes"]})
+    for s in sh["skills"]:
+        if s["slot"] == 0: o["N " + "".join(x for x in s["name"].lower() if x.isalnum())[:14]] = 1
+        elif s["levels"]: o[("S " if s["type"] == "Skill" else "W ") + name_long(s["name"])] = s["lvl"][1]
+        elif s["slot"] in (1, 2, 3, 7, 8) and s["rarity"] and not s["rarity"].startswith("Refined"): o["A " + name_long(s["name"])] = s["rarity"].lower().replace("%", "")
+    return o
+
+
 def mine(sh):
     c = next((c for c in sh["classes"] if c.get("form", "") == sh["form"]), None)
     o = {k: v["value"] for k, v in sh["stats"].items()}
@@ -66,6 +128,7 @@ def mine(sh):
     return o
 
 
+if cfg.get("long"): raw, mine = raw_long, mine_long
 ev, bad, seen, lines, pre, pre_ok, prev = [], 0, 0, 0, 0, 0, {}
 lost = {}
 for b in books:
@@ -82,7 +145,7 @@ for b in books:
         extra = [x for x in now if x[1:2] == " " and x[0] in kinds and x not in r and not (x[0] == "N" and any(re.search(r"\[(…|\.\.\.)\]", t) for t in P[i:i + 14]))]
         if wrong or extra: bad += 1; print(f"book {b['pos']:g} para {i}: printed/sheet {wrong} extra {extra}")
         for x, v in r.items():
-            if x == "Level" or x[:2] in ("S ", "D "):
+            if x == "Level" or x[:2] in ("S ", "D ", "L "):
                 if before and (x in before or x[1:2] == " "):
                     pre += 1; pre_ok += before.get(x) == v
                     if before.get(x) != v: lost.setdefault(f"{b['pos']:g}@{i}", []).append(f"{x} {before.get(x)}->{v}")

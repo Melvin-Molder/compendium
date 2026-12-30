@@ -3,6 +3,7 @@ Skills: ...". One set of rules for all of them; what differs per series is plain
 Same two steps as sheet.py: parse() finds timed events, fold() uses only those heard so far.
 A screen is one event, timed at its last line, so nothing of it shows before all of it has been heard."""
 import re
+import longscreens
 
 SERIES = {
     "Hell Difficulty Tutorial": {
@@ -28,6 +29,12 @@ SERIES = {
         "not_titles": r"Gate of |Core$",
         "same": [["Demon Slayer", "Demon Slayer I"], ["Monarch-Select", "Monarch Select", "Sovereign-Select"], ["Cosmic Introduction", "Cosmic Entity"],
                  ["Arcadia’s Judgement", "Arcadia’s Judgment"]],
+    },
+    "Welcome to the Multiverse": {
+        "name": "Silas Renner", "first": "Silas", "pron": ("he", "him"), "long": True,      # one item per line under headings: longscreens.py
+        "stats": longscreens.STATS.split("|"), "history": "Rarity",
+        "extra": {"Creator of Fate": "Fey System class"},        # levels next to class and occupation
+        "same": [["Darje Lineage Evolution", "Darje Lineage"], ["Terra-kinesis", "Terrakinesis"], ["My Friend Sing My Praises", "My Friends Sing My Praises"]],
     },
 }
 RARE = r"(?:(?:lower|low|mid|upper|high|unique) )?(?:common|uncommon|rare|epic|arcane|legendary)"
@@ -120,6 +127,8 @@ def screen(T, i, cfg):
 
 def parse(paras, series):
     """paras: [(idx, chap, rel, text)] of one book -> [(idx, chap, rel, kind, data)]"""
+    if SERIES[series].get("long"):
+        return longscreens.parse(paras, SERIES[series])
     cfg, T, ev, skip = SERIES[series], [p[3] for p in paras], [], -1
 
     def add(i, kind, **d):
@@ -188,6 +197,8 @@ def parse(paras, series):
 def fold(events, series):
     """events: [(where, kind, data)] already cut at the listener's position."""
     cfg = SERIES[series]
+    if cfg.get("long"):
+        return longscreens.fold(events, cfg)
     chain = {key(n): (g, i) for g in cfg["same"] for i, n in enumerate(g)}
     classes, skills, forms, kills, texts, gone, facts, form = {}, {}, {}, [], {}, [], {}, None
 
