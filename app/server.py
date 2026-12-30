@@ -277,13 +277,51 @@ def text_between(v, t_from, words=None):
 
 # ---------------------------------------------------------------- views
 
+def heroes(v):
+    """Whose sheet can be looked at: one for each series, at the place that was reached in it. The book being listened to comes first."""
+    bs, (p, _), out = books(), progress(), []
+    for name in dict.fromkeys([v.live["series"], *(b["series"] for b in bs)]):
+        if name not in sheet.HERO:
+            continue
+        own = [b for b in bs if b["series"] == name]
+        b = v.live if name == v.live["series"] else max((x for x in own if x["id"] in p), key=lambda x: p[x["id"]].get("lastUpdate") or 0, default=None)
+        if not b:
+            continue        # not started: nothing to show
+        if name != v.live["series"] and known(b, p):    # finished, or a second time through: on to the last one finished without a gap
+            for x in own:
+                if x["pos"] > b["pos"]:
+                    if not known(x, p):
+                        break
+                    b = x
+        out.append({"name": sheet.HERO[name][0], "series": name, "book": b["id"], "pos": b["pos"], "t": heard(b, p, known(b, p) and name != v.live["series"]), "live": name == v.live["series"]})
+    return out
+
+
+def cover(bid):
+    """The book's cover in Storyteller: the square one of the audiobook, else the ebook's."""
+    try:
+        st = sqlite3.connect(f"file:{ingest.ST}/storyteller.db?mode=ro", uri=True, timeout=5)
+        try:
+            r = st.execute("select asset_dir from book where uuid=?", (bid,)).fetchone()
+        finally:
+            st.close()
+        for kind in ("audiobook cover", "ebook cover") if r and r[0] else ():
+            d = os.path.join(ingest.ST, "assets", r[0], kind)
+            for f in sorted(os.listdir(d)) if os.path.isdir(d) else ():
+                if f.lower().endswith((".jpg", ".jpeg", ".png", ".webp")):
+                    return os.path.join(d, f)
+    except (sqlite3.Error, OSError):
+        pass
+
+
 def get_sheet(v):
     ev = []
     for b in v.series:
         if b["id"] in v.limits:
             for r in db().execute("select chap,rel,kind,json from event where book=? and rel<=? order by idx,rowid", (b["id"], v.limits[b["id"]])):
                 ev.append(([b["pos"], r["chap"], round(r["rel"])], r["kind"], json.loads(r["json"])))
-    return {**sheet.fold(ev, v.book["series"]), "pron": sheet.SHE.get(v.book["series"], ("they", "them"))}
+    return {**sheet.fold(ev, v.book["series"]), "pron": sheet.SHE.get(v.book["series"], ("they", "them")), "face": next((x["growth"][-1]["file"] for n, x in faces(v).items() if n.split()[0].lower() == sheet.HERO[v.book["series"]][1].lower() and x["growth"]), None),
+            "cover": f"/cover/{v.book['id']}" if cover(v.book["id"]) else None}
 
 
 STOP = set("""a an and are as at be been but by did do does for from had has have he her hers him his how i if in into is it its me my of on or our she so
@@ -291,21 +329,35 @@ than that the their them then there these they this those to was we were what wh
 just now guy girl man woman person character know remember explain mean happened happen happens story book chapter thing things going doing get got really like can could""".split())
 
 
+_words = threading.Lock()       # one count at a time: requests for the same page would all do the same work
+
+
 def vocab(v):
     """Proper names heard so far, with counts (capitalised away from a sentence start)."""
-    def load():
+    def count(book, limit):
         names, low = Counter(), Counter()
-        for r in v.q("", cols="text"):
+        for r in db().execute("select text from sent where book=? and rel<=?", (book, limit)):
             t = r["text"]
             for m in re.finditer(r"(?<=[a-z,;] )[A-Z][\w’'-]{2,}", t):
                 names[re.sub(r"[’']s$", "", m[0])] += 1
             low.update(re.findall(r"[a-z]{3,}", t))
+        return names, low
+
+    def load():
+        names, low = Counter(), Counter()
+        for b in v.series:
+            if b["id"] in v.limits:
+                lim, k = v.limits[b["id"]], ("words", b["id"], b["duration"])
+                n, l = cached(k, 86400, lambda: count(b["id"], lim)) if lim > b["duration"] else count(b["id"], lim)      # a whole book is counted once
+                names.update(n)
+                low.update(l)
         return {n: c for n, c in names.items() if c >= 2 and low[n.lower()] < c}, low
     k = ("vocab",) + v.stamp()[:3]
-    if k not in _cache:
-        for old in [x for x in _cache if isinstance(x, tuple) and x[0] == "vocab"][:-3]:
-            _cache.pop(old, None)
-    return cached(k, 3600, load)
+    with _words:
+        if k not in _cache:
+            for old in [x for x in _cache if isinstance(x, tuple) and x[0] == "vocab"][:-3]:
+                _cache.pop(old, None)
+        return cached(k, 3600, load)
 
 
 def sound(w):
@@ -1158,13 +1210,13 @@ class H(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
-    def send(self, code, body, kind="application/json"):
+    def send(self, code, body, kind="application/json", keep=0):
         if not isinstance(body, bytes):
             body = json.dumps(body, ensure_ascii=False).encode()
         self.send_response(code)
         self.send_header("Content-Type", kind + "; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cache-Control", f"private, max-age={keep}" if keep else "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
         self.wfile.write(body)
@@ -1182,6 +1234,11 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, open(os.path.join(HERE, "icon.svg"), "rb").read(), "image/svg+xml")
             if re.fullmatch(r"/faces/[a-z]+-([abc]-(klein|qwen)|\d\d)(-s)?\.webp", u.path) and os.path.exists(HERE + u.path):
                 return self.send(200, open(HERE + u.path, "rb").read(), "image/webp")
+            if u.path.startswith("/cover/"):
+                f = cover(u.path[7:])
+                if not f:
+                    return self.send(404, {"error": "no cover"})
+                return self.send(200, open(f, "rb").read(), {"png": "image/png", "webp": "image/webp"}.get(f.lower().rsplit(".", 1)[1], "image/jpeg"), 86400)
             if u.path == "/api/trial":
                 return self.send(200, trial.state())
             if u.path == "/healthz":
@@ -1202,7 +1259,7 @@ class H(BaseHTTPRequestHandler):
                         tot += 1
                         done += bool(db().execute("select 1 from note where book=? and chap=?", (ch["book"], ch["c"])).fetchone())
                 return self.send(200, {"book": v.book, "books": books(), "cut": v.cut, "live": {"book": v.live["id"], "t": v.live_t}, "manual": v.manual, "chap": v.chap,
-                                       "chapters": v.chapters(), "warning": v.warning, "sources": sources(), "sheet": v.book["series"] in sheet.HERO,
+                                       "chapters": v.chapters(), "warning": v.warning, "sources": sources(), "sheet": v.book["series"] in sheet.HERO, "who": heroes(v),
                                        "prep": {**prep, "done": done, "total": tot, "asked": any(b["id"] == v.book["id"] for b in due(progress()[0]))}, **choices()})
             if u.path == "/api/sheet":
                 return self.send(200, get_sheet(v) if v.book["series"] in sheet.HERO else {})
