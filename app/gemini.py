@@ -157,7 +157,7 @@ def character(v, skill=""):
             return ask(v, f"What is the skill {skill[:80]} and what does it do?")
     t = core.sheet_text(sh, hit)
     if sh.get("points_since"):
-        t += f"\n- The stats are from the last time the book read them out; {sh['points_since']} stat points were earned since."
+        t += f"\n- The stats are from the last time the book read them out; {sh['points_since']} {'free' if sh.get('style') else 'stat'} points were earned since."
     return t
 
 

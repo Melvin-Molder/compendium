@@ -44,7 +44,7 @@ def ask(text, model):
             try:
                 q = urllib.request.Request("https://api.anthropic.com/v1/messages", json.dumps(body).encode(),
                                            {"Content-Type": "application/json", "x-api-key": core.ai.key("claude"), "anthropic-version": "2023-06-01"})
-                with urllib.request.urlopen(q, timeout=240) as r:
+                with core.ai._open(q, "Claude", 240) as r:
                     r = json.load(r)
                 return json.loads("".join(x.get("text", "") for x in r["content"]))["moments"], (r["usage"]["input_tokens"] * .1 + r["usage"]["output_tokens"] * .5) / 1e4
             except Exception as e:
@@ -101,23 +101,26 @@ def pieces(rows, known, model, ask=None):
 
 
 def next_chapter():
-    """The next chapter to index: the books being prepared, in order, then the finished books before them."""
+    return next(chapters(), None)
+
+
+def chapters(wait=()):
+    """The chapters to index: the books being prepared, in order, then the finished books before them. wait: chapters whose summary is still to come."""
     p, _ = core.progress()
     todo = core.prep_books(p)
     for b in todo + [x for bs in core.prep_series(p) for x in bs if x not in todo]:
         for c in core.db().execute("""select c.*, n.stamp nstamp, d.stamp dstamp from chapter c left join note n on n.book=c.book and n.chap=c.idx
                 left join momentdone d on d.book=c.book and d.chap=c.idx where c.book=? order by c.idx""", (b["id"],)).fetchall():
-            if not c["nstamp"]:         # the summaries before a chapter help to label it
+            if not c["nstamp"] or (c["book"], c["idx"]) in wait:         # the summaries before a chapter help to label it
                 break
             if c["dstamp"] != VERSION and ("moments", b["id"], c["idx"]) not in core.failed:
-                return b, c
-    return None
+                yield b, c
 
 
-def write(b, c, model=None):
-    """Mark one chapter. The lock keeps a job started by hand and the server's own loop from doing the same one twice."""
+def write(b, c, model=None, shared=False):
+    """Mark one chapter. The lock keeps a job started by hand and the server's own loop (shared: several at a time) from doing the same one twice."""
     with open(os.path.join(os.path.dirname(core.DB), "timeline.lock"), "w") as l:
-        fcntl.flock(l, fcntl.LOCK_EX)
+        fcntl.flock(l, fcntl.LOCK_SH if shared else fcntl.LOCK_EX)
         r = core.db().execute("select stamp from momentdone where book=? and chap=?", (b["id"], c["idx"])).fetchone()
         if r and r["stamp"] == VERSION:
             return

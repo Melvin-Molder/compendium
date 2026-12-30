@@ -98,13 +98,16 @@ dialog::backdrop{background:#0009}
 .hero{margin-top:14px;position:relative;border-radius:14px;overflow:hidden;background:var(--panel)}.hero img{display:block;width:100%;aspect-ratio:5/4;object-fit:cover;object-position:50% 12%}
 .hero div{position:absolute;inset:auto 0 0;padding:60px 16px 12px;background:linear-gradient(transparent,#11161ce6 75%)}.hero.no div{position:static;padding:16px}
 .hero h1{font:500 1.75rem/1.15 var(--book);margin:0}.hero span{color:#c3cbd2;font-size:.875rem}
-.mtabs{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:10px 0 16px}
-.mtabs button{grid-column:span 2;background:var(--panel);border-radius:10px;padding:9px 12px;min-height:46px;border:2px solid transparent;text-align:center}.mtabs button[data-slot]{grid-column:span 3;text-align:left;font:1rem/1.25 var(--book)}
-.mtabs button[data-slot] b{display:block;font:700 1.75rem/1.1 var(--sans);color:var(--c);font-variant-numeric:tabular-nums}.mtabs button[aria-pressed=true]{border-color:var(--c,var(--ink))}.mtabs button small{color:var(--dim);font-size:.875rem;margin-left:5px}
-.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.tile{background:var(--panel);border-radius:10px;padding:10px 6px 9px;text-align:center;min-width:0}
-.tile span{display:block;font-size:.875rem;color:var(--dim)}.tile b{display:block;font-size:1.625rem;line-height:1.25;font-variant-numeric:tabular-nums}.tile em{font-style:normal;display:block;font-size:.8125rem;color:var(--dim);min-height:1.2rem}
+.levels,.nums{background:var(--panel);border-radius:12px;overflow:hidden}.levels{margin:10px 0 14px}
+.levels button{display:grid;grid-template-columns:3.4rem 1fr;gap:8px;align-items:center;width:100%;padding:9px 14px;min-height:54px;text-align:left}.levels button+button{border-top:1px solid var(--line)}
+.levels b{font-size:1.625rem;line-height:1.1;color:var(--c);font-variant-numeric:tabular-nums}.levels span{font:1.0625rem/1.25 var(--book)}.levels small{display:block;font-family:var(--sans);color:var(--dim);font-size:.8125rem}
+.seg{display:flex;background:var(--panel);border-radius:12px;padding:4px;margin-bottom:14px}.seg button{flex:1;text-align:center;min-height:40px;border-radius:9px;color:var(--dim);white-space:nowrap}.seg button[aria-pressed=true]{background:var(--line);color:var(--ink)}.seg small{font-size:.8125rem;margin-left:5px;color:var(--dim)}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line)}.nums button{background:var(--panel);padding:11px 4px 10px;text-align:center;min-width:0}
+.nums span{display:block;font-size:.875rem;color:var(--dim)}.nums b{display:block;font-size:1.3125rem;line-height:1.35;font-variant-numeric:tabular-nums}.nums small{display:block;min-height:1.1rem;font-size:.8125rem;line-height:1.1rem;color:var(--dim);font-variant-numeric:tabular-nums}
+.nums [data-pool] b{color:var(--c)}[data-pool=Health]{--c:var(--c2)}[data-pool=Stamina]{--c:#d9c27a}[data-pool=Mana]{--c:var(--c1)}
+.group{margin-top:22px;scroll-margin-top:120px}.group:first-of-type{margin-top:0}.group>h2{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 8px;font:1.125rem/1.3 var(--book);color:var(--c)}.group>h2 button{font:.875rem var(--sans);color:var(--dim);min-height:40px;white-space:nowrap;text-decoration:underline;text-underline-offset:3px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.hint+.two{margin-top:8px}.two+.hint{margin-top:16px}@media(min-width:700px){.two{grid-template-columns:repeat(4,1fr)}}
-.card{display:flex;flex-direction:column;justify-content:flex-start;background:var(--panel);border-radius:10px;padding:9px 12px 11px;min-height:76px;min-width:0}.card em{font-style:normal;display:flex;justify-content:space-between;align-items:baseline;gap:6px}.card em b{font-size:1.75rem;line-height:1.2;color:var(--c);font-variant-numeric:tabular-nums}.card em small{color:var(--dim);font-size:.8125rem}.card>span{display:block;line-height:1.25}
+.card{display:flex;flex-direction:column;justify-content:flex-start;background:var(--panel);border-radius:10px;padding:9px 12px 11px;min-height:76px;min-width:0}.card em{font-style:normal;display:flex;justify-content:space-between;align-items:baseline;gap:6px}.card em b{font-size:1.75rem;line-height:1.2;color:var(--c);font-variant-numeric:tabular-nums}.card em small{color:var(--dim);font-size:.8125rem}.card em .rar{color:var(--c);font-weight:600}.card>span{display:block;line-height:1.25}
 </style>
 </head>
 <body>
@@ -122,17 +125,21 @@ const hms=t=>{t=Math.max(0,Math.round(t));return Math.floor(t/3600)+':'+String(M
 const ord=n=>n+(n==1?'st':n==2?'nd':n==3?'rd':'th'),lvl=l=>l[0]>1?`${ord(l[0])} tier, ${l[1]}`:`${l[1]}`;
 let S,sheet,sel={},tab=localStorage.tab||'sheet',chat=[],busy=false,chapters={};
 const qs=x=>{const p=new URLSearchParams(x);if(sel.book)p.set('book',sel.book);if(sel.t!=null)p.set('t',sel.t);return'?'+p};
-let memo={},plain=false; // plain: a book without audio, so no times, only finished chapters
+let drawn,turn=0,memo={},plain=false; // plain: a book without audio, so no times, only finished chapters
 const named=(b,mid=' ')=>b.source=='epub'&&b.series==b.title?b.title:b.series+mid+b.pos;
 const timed=pos=>S.books.find(b=>b.series==S.book.series&&b.pos==pos)?.source!='epub';
 const clock=w=>timed(w[0])?hms(w[2]):'';
-async function get(u,x){const k=u+qs(x);if(u!='state'&&memo[k])return memo[k];const r=await fetch('/api/'+u+qs(x));const d=await r.json();if(!r.ok)throw Error(d.error);return u=='state'?d:memo[k]=d}
+async function get(u,x){const k=u+qs(x);if(u!='state'&&memo[k])return memo[k];const n=turn,r=await fetch('/api/'+u+qs(x)),d=await r.json();
+  if(n!=turn)return new Promise(()=>{}); // another place was picked meanwhile: this answer must not be drawn
+  if(!r.ok)throw Error(d.error);return u=='state'?d:memo[k]=d}
 const at=w=>{const c=chapters[w[0]+'.'+w[1]];return(S.multi?`Book ${w[0]}, `:'')+(c?c.title:'chapter '+(w[1]+1))};
 const full=w=>at(w)+(timed(w[0])?` (${hms(w[2])})`:'');
 
 async function load(){
+  turn++;
   try{S=await get('state')}catch(e){pane(tab).hidden=false;pane(tab).innerHTML=`<p class="empty warn">Couldn't load your place: ${esc(e.message)}</p>`;return}
   if(!S.book)return none();
+  if(drawn!=S.book.id){for(const t in views){pane(t).innerHTML='';spots[t]=0}drawn=S.book.id} // nothing of the book before stays on screen
   chapters={};S.chapters.forEach(c=>chapters[c.b+'.'+c.c]=c);S.multi=new Set(S.chapters.map(c=>c.b)).size>1;
   const c=chapters[S.book.pos+'.'+S.chap];
   plain=S.book.source=='epub';
@@ -198,24 +205,31 @@ function layout(s,st,grp,kills){
   const pic=art=='off'?null:ppl?.people?.find(p=>s.name.split(' ')[0]==p.name.split(' ')[0]&&p.growth?.length)?.growth.at(-1).file;
   const as=`As of ${esc(at([S.book.pos,S.chap,S.cut]))}`,ix=k=>s.skills.indexOf(k),n=x=>x.toLocaleString('en-US');
   const isNew=k=>recent(k.gained)?'<span class="new">new</span>':'',full=k=>k.lvl[1]>=(k.lvl[0]>2?30:20);
-  const note=st.length?`<p class="hint">Last read out in ${esc(at(s.stats[st[0]].at))}.${s.points_since?` ${s.points_since} stat points earned since then.`:''}</p>`:'';
-  const tiles=`<div class="tiles">${st.map(k=>`<button class="tile" data-st="${k}"><span>${k}</span><b>${s.stats[k].value}</b><em>${POOL[k]&&s.stats[POOL[k]]?`${n(s.stats[POOL[k]].value)} ${POOL[k].toLowerCase()}`:''}</em></button>`).join('')}</div>${note}`;
-  const card=k=>`<button class="card" data-sk="${ix(k)}"><em><b>${k.lvl[1]}</b><small>${ord(k.lvl[0])} tier${full(k)?', full':''}</small></em><span>${esc(k.name)}${isNew(k)}</span></button>`;
-  const both=slot=>['Active','Passive'].map(x=>{const g=grp(slot,x);return g.length?`<p class="hint">${x}</p><div class="two">${g.map(card).join('')}</div>`:''}).join('');
-  const tabs=['stats',...s.classes.map(c=>'c'+c.slot),'gen','kills'];if(!tabs.includes(sec))sec='stats';
-    const c=s.classes.find(c=>'c'+c.slot==sec);
-    return`<div class="hero${pic?'':' no'}">${pic?`<img src="/faces/${pic}.webp" alt="Portrait of ${esc(s.name)}">`:''}<div><h1>${esc(s.name)}</h1><span>${as}</span></div></div>
-     <div class="mtabs">${s.classes.map(c=>`<button data-slot="${c.slot}" data-sec="c${c.slot}" aria-pressed="${sec=='c'+c.slot}"><b>${c.lvl}</b>${esc(c.name)}</button>`).join('')}${[['stats','Stats',''],['gen','General',grp(0).length],['kills','Kills',s.kills.reduce((a,x)=>a+x.n,0)]].map(([k,l,m])=>`<button data-sec="${k}" aria-pressed="${sec==k}">${l}${m?`<small>${m}</small>`:''}</button>`).join('')}</div>`+
-     (c?`<section data-slot="${c.slot}">${both(c.slot)}<div class="quick"><button class="chip" data-cl="${s.classes.indexOf(c)}">Level history and class details</button></div></section>`:sec=='gen'?`${grp(0).length>12?'<input class="find" id="find" placeholder="Filter general skills" aria-label="Filter general skills" style="margin:0 0 10px">':''}<div class="two">${grp(0).map(card).join('')}</div>`:sec=='kills'?kills:tiles)}
+  const note=st.length?`<p class="hint">Last read out in ${esc(at(s.stats[st[0]].at))}.${s.points_since?` ${s.points_since} ${s.style?'free':'stat'} points earned since then.`:''} The small numbers are the gain since the time before.</p>`:'';
+  const up=k=>{const h=s.stats[k].history,d=h.length>1?h.at(-1)[1]-h.at(-2)[1]:0;return d>0?'+'+n(d):''};
+  const cols=['Vitality','Endurance','Wisdom'].filter(k=>s.stats[k]&&s.stats[POOL[k]]),num=(k,p)=>`<button data-st="${k}"${p?` data-pool="${k}"`:''}><span>${k}</span><b>${n(s.stats[k].value)}</b><small>${up(k)}</small></button>`;
+  const lead=cols.length==3?[...cols.map(k=>num(POOL[k],1)),...cols.map(k=>num(k))]:[];
+  const nums=`<div class="nums">${[...lead,...st.filter(k=>!lead.length||!cols.includes(k)).map(k=>num(k))].join('')}</div>${note}`;
+  const card=k=>`<button class="card" data-sk="${ix(k)}">${s.style?`<em><small${k.rarity?' class="rar"':''}>${esc(k.rarity||k.type)}</small></em><span>${esc(k.name)}${isNew(k)}</span></button>`:`<em><b>${k.lvl[1]}</b><small>${ord(k.lvl[0])} tier${full(k)?', full':''}</small></em><span>${esc(k.name)}${isNew(k)}</span></button>`}`;
+  const both=slot=>s.style?`<div class="two">${grp(slot).map(card).join('')}</div>`:['Active','Passive'].map(x=>{const g=grp(slot,x);return g.length?`<p class="hint">${x}</p><div class="two">${g.map(card).join('')}</div>`:''}).join('');
+  const count=k=>`<small>${k}</small>`,sorts=[['stats','Stats'],['skills','Skills',s.skills.length-(s.style?grp(0).length:0)],...(s.style?[['gen','Titles',grp(0).length]]:[]),['kills','Kills',s.kills.reduce((a,x)=>a+x.n,0)]];
+  if(!sorts.some(x=>x[0]==sec))sec='stats';
+  const group=(slot,name,more)=>grp(slot).length?`<section class="group" data-slot="${slot}"><h2>${esc(name)}${more||''}</h2>${both(slot)}</section>`:'';
+  const find='<input class="find" id="find" placeholder="Filter" aria-label="Filter this list" style="margin:0 0 14px">';
+  const body={stats:()=>nums,kills:()=>kills,gen:()=>(grp(0).length>12?find:'')+`<div class="two">${grp(0).map(card).join('')}</div>`,
+    skills:()=>find+s.classes.map((c,i)=>group(c.slot,c.name,`<button data-cl="${i}">Level history</button>`)).join('')+(s.style?'':group(0,'General'))};
+  return`<div class="hero${pic?'':' no'}">${pic?`<img src="/faces/${pic}.webp" alt="Portrait of ${esc(s.name)}">`:''}<div><h1>${esc(s.name)}</h1><span>${as}</span></div></div>
+   <div class="levels">${s.classes.map(c=>`<button data-slot="${c.slot}" data-go="${c.slot}"><b>${c.lvl}</b><span>${esc(c.name)}${c.label?`<small>${esc(c.label)}</small>`:''}</span></button>`).join('')}</div>
+   <div class="seg">${sorts.map(([k,l,m])=>`<button data-sec="${k}" aria-pressed="${sec==k}">${l}${m?count(m):''}</button>`).join('')}</div>${body[sec]()}`}
 
 async function vSheet(){
   sheet=sheet||await get('sheet');const s=sheet;ppl=ppl||await get('people').catch(()=>null);
   if(!s.skills?.length&&!s.classes?.length){pane('sheet').innerHTML='<p class="empty">Nothing on the character sheet yet. It fills in as you listen.</p>';return}
-  const st=['Vitality','Endurance','Strength','Dexterity','Intelligence','Wisdom'].filter(k=>s.stats[k]);
+  const st=(s.style?['Perception','Agility','Strength','Vitality','Endurance','Toughness','Wisdom','Intelligence','Willpower']:['Vitality','Endurance','Strength','Dexterity','Intelligence','Wisdom']).filter(k=>s.stats[k]);
   const grp=(slot,t)=>s.skills.filter(k=>(k.slot||0)==slot&&(!t||(k.type||'')==t));
-  const kl=s.kills.filter(x=>x.lvl&&!x.lvl.includes('?')).map(x=>({...x,l:+x.lvl.replace(/,/g,'')})).sort((a,b)=>b.l-a.l).slice(0,8).map(x=>`<div class="kill"><div>${esc(x.name)}${x.group?' <span>with her group</span>':''}<br><span>${esc(at(x.at))}</span></div><b>${x.l}</b></div>`).join('');
+  const kl=s.kills.filter(x=>x.lvl&&!x.lvl.includes('?')).map(x=>({...x,l:+x.lvl.replace(/,/g,'')})).sort((a,b)=>b.l-a.l).slice(0,8).map(x=>`<div class="kill"><div>${esc(x.name)}${x.group?` <span>with ${s.pron[1]==='him'?'his':s.pron[1]==='her'?'her':'their'} group</span>`:''}<br><span>${esc(at(x.at))}</span></div><b>${x.l}</b></div>`).join('');
   pane('sheet').innerHTML=layout(s,st,grp,kl);
-  if($('#find'))$('#find').oninput=e=>{const q=e.target.value.toLowerCase();document.querySelectorAll('#p-sheet .card').forEach(b=>b.style.display=b.textContent.toLowerCase().includes(q)?'':'none')};
+  if($('#find'))$('#find').oninput=e=>{const q=e.target.value.toLowerCase();document.querySelectorAll('#p-sheet .card').forEach(b=>b.style.display=b.textContent.toLowerCase().includes(q)?'':'none');document.querySelectorAll('#p-sheet .group').forEach(g=>g.hidden=![...g.querySelectorAll('.card')].some(b=>b.style.display!='none'))};
 }
 let trail=[]; // pop-ups under the current one
 const open=(h,slot,deeper)=>{const d=$('#dlg');
@@ -233,19 +247,20 @@ $('#main').onclick=e=>{
   const tw=e.target.closest('[data-term]');if(tw){look_up(tw.dataset.term);return}
   const br=e.target.closest('[data-brush]');if(br){brush=localStorage.brush=br.dataset.brush;return vPeople()}
   const ar=e.target.closest('[data-art]');if(ar){art=localStorage.art=ar.dataset.art;return vPeople()}
+  const go=e.target.closest('[data-go]');if(go){sec=localStorage.sec='skills';return vSheet().then(()=>$(`#p-sheet .group[data-slot="${go.dataset.go}"]`)?.scrollIntoView())}
   const sc=e.target.closest('[data-sec]');if(sc){sec=localStorage.sec=sc.dataset.sec;return vSheet()}
   const t=e.target,k=t.closest('[data-sk]'),c=t.closest('[data-cl]'),s=t.closest('[data-st]'),m=t.closest('[data-mode]'),a=t.closest('[data-ask]'),p=t.closest('[data-pp]'),z=t.closest('[data-cite]'),r=t.closest('[data-re]');shown=k||c||s||p;
   if(k){const x=sheet.skills[k.dataset.sk],d=x.desc.at(-1);
-    open(head(x.name)+`<div class="lv">${x.lvl[0]>1?ord(x.lvl[0])+' tier, ':''}level ${x.lvl[1]}</div>`+
+    open(head(x.name)+(sheet.style?`<div class="lv">${esc(x.rarity||x.type)}</div>`:`<div class="lv">${x.lvl[0]>1?ord(x.lvl[0])+' tier, ':''}level ${x.lvl[1]}</div>`)+
      (d?`<div class="txt">${stages(d.text)}</div>`:'<p class="hint">The book hasn’t read out a description of this skill yet.</p>')+
-     (x.history.length>1?chart(x.history,steps,500,90,1):'')+
-     `<dl><dt>Type</dt><dd>${esc(x.type||'General')}${d?.category?`, ${esc(d.category)}`:''}</dd><dt>Gained</dt><dd>${esc(full(x.gained))}</dd>${x.at?`<dt>Last level</dt><dd>${esc(full(x.at))}</dd>`:''}${x.was.length?`<dt>Was</dt><dd>${esc(x.was.join(' → '))}</dd>`:''}${d?`<dt>Text from</dt><dd>${esc(full(d.at))}</dd>`:''}</dl>`+
+     (sheet.style?(x.history.length>1?`<h2>Rarity</h2><dl>${x.history.slice().reverse().map(([w,r])=>`<dt>${esc(r)}</dt><dd>${esc(full(w))}</dd>`).join('')}</dl>`:''):x.history.length>1?chart(x.history,steps,500,90,1):'')+
+     `<dl><dt>Type</dt><dd>${esc(x.type||'General')}${d?.category?`, ${esc(d.category)}`:''}</dd><dt>${x.shown?'First shown':'Gained'}</dt><dd>${esc(full(x.gained))}</dd>${x.at&&!sheet.style?`<dt>Last level</dt><dd>${esc(full(x.at))}</dd>`:''}${x.was.length?`<dt>Was</dt><dd>${esc(x.was.join(' → '))}</dd>`:''}${d?`<dt>Text from</dt><dd>${esc(full(d.at))}</dd>`:''}</dl>`+
      x.desc.slice(0,-1).reverse().map(o=>`<details><summary>Earlier version, ${esc(at(o.at))}</summary><div class="txt">${stages(o.text)}</div></details>`).join('')+
-     `<div class="row"><button class="chip" data-ask="How has she used ${esc(x.name)} recently?">How has she used it?</button></div>`,x.slot)}
+     `<div class="row"><button class="chip" data-ask="How ${sheet.pron[0]=='they'?'have':'has'} ${sheet.pron[0]} used ${esc(x.name)} recently?">How ${sheet.pron[0]=='they'?'have':'has'} ${sheet.pron[0]} used it?</button></div>`,x.slot)}
   else if(c){const x=sheet.classes[c.dataset.cl],o=sheet.options.filter(o=>o.from==x.name||x.was.includes(o.from)).filter(o=>o.name!=x.name&&!x.was.includes(o.name));
     open(head(x.name)+`<div class="lv">Level ${x.lvl}</div><p class="gain">${gain(x)}</p><h2>Levels gained per chapter${S.multi?`, book ${S.book.pos}`:''}</h2>${bars([x],90,1)}${axis()}<p class="pick gain" id="pick" aria-live="polite">Tap a bar to see its chapter</p>${miles(x)}${x.text?`<h2>Description</h2><div class="txt">${esc(x.text)}</div>`:''}<dl>${x.was.length?`<dt>Was</dt><dd>${esc(x.was.join(' → '))}</dd>`:''}<dt>First shown</dt><dd>${esc(full(x.gained))}</dd><dt>Last level</dt><dd>${esc(full(x.at))}</dd></dl>`+
      (o.length?`<details><summary>Evolutions offered but not taken so far (${o.length})</summary>${o.map(y=>`<div class="txt"><b>${esc(y.name)}</b>${esc(y.text)}</div>`).join('')}</details>`:''),x.slot)}
-  else if(s){const x=sheet.stats[s.dataset.st];open(head(s.dataset.st)+`<div class="lv">${x.value}</div>${chart(x.history,v=>v,500,90,1)}<dl>${x.history.slice(-8).reverse().map(p=>`<dt>${p[1]}</dt><dd>${esc(full(p[0]))}</dd>`).join('')}</dl>`)}
+  else if(s){const x=sheet.stats[s.dataset.st];open(head(s.dataset.st)+`<div class="lv">${x.value.toLocaleString('en-US')}</div>${chart(x.history,v=>v,500,90,1)}<dl>${x.history.slice(-8).reverse().map(p=>`<dt>${p[1].toLocaleString('en-US')}</dt><dd>${esc(full(p[0]))}</dd>`).join('')}</dl>`)}
   else if(m)ask(m.textContent,m.dataset.mode);
   else if(a)go(a.dataset.ask);
   else if(z){const x=chat[z.dataset.m].src.find(y=>y.n==z.dataset.cite);if(x)open(head(at([x.b,x.c,x.t]))+`<p class="hint">${x.note?"AI chapter note, ":""}book ${x.b}${timed(x.b)?`, ${hms(x.t)}`:''}</p><div class="txt">${esc(x.text)}</div>`)}
@@ -344,7 +359,7 @@ const brushes=['klein'];
 const small=p=>p.growth?.length?p.growth.at(-1).file+'-s':p.face?`${p.face}-${art}-${brush}-s`:'';   // newest finished-chapter picture first
 const face=p=>art=='off'?'':`<span class="face${small(p)?' has':''}" data-i="${esc(p.name[0])}">${small(p)?`<img src="/faces/${small(p)}.webp" alt="" loading="lazy">`:''}</span>`;
 const artbar=()=>ppl.people.some(small)?`<div class="try"><span>Portraits</span>${[['a','On'],['off','Off']].map(([x,l])=>`<button data-art="${x}" aria-pressed="${(x=='off')==(art=='off')}">${l}</button>`).join('')}</div>`:'';
-const pending=()=>S.prep.done<S.prep.total&&S.settings.next_when=='ask'&&S.prep.asked===false?'<p class="hint">This book isn’t prepared yet. You can start that in Settings.</p>':S.prep.done<S.prep.total?`<p class="hint">Chapter notes are still being written: ${S.prep.done} of ${S.prep.total} ${plain?'finished':'heard'} chapters are ready.</p>`:'';
+const pending=()=>S.prep.done<S.prep.total&&S.settings.prep!='none'&&S.prep.asked===false?'<p class="hint">This book isn’t prepared yet. You can start that in Settings.</p>':S.prep.done<S.prep.total?`<p class="hint">Chapter notes are still being written: ${S.prep.done} of ${S.prep.total} ${plain?'finished':'heard'} chapters are ready.</p>`:'';
 async function vPeople(){ppl=await get('people');
   let h=pending()+artbar();
   if(ppl.fresh.length)h+=`<h2>${plain?'In the chapter you just finished':'In the current chapter'}</h2><div class="quick" style="margin-top:0">${ppl.fresh.map(f=>`<button class="chip" data-ask="Who or what is ${esc(f.name)}?">${esc(f.name)}</button>`).join('')}</div>`;
@@ -385,11 +400,13 @@ function timePlace(id){shown=null;
   $('#pl2').onclick=()=>{sel={};$('#dlg').close();load()};
 }
 const WHEN={start:'When I start it',finish:'When I finish the book before it',left:'When the book before it is nearly done',ask:'Only when I ask'};
-async function ahead(to){ // how the next book stands, with a button to prepare it now
-  const o=$('#nb');let x,e='';try{const r=await fetch(to?'/api/prepare':'/api/ahead',to?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({book:to})}:{});x=await r.json();if(!r.ok)throw Error(x.error)}catch(y){e=y.message}
+async function ahead(to,all){ // how the next book stands, with a button to prepare it now
+  const o=$('#nb');let x,e='';try{const r=await fetch(to?'/api/prepare':'/api/ahead?book='+S.book.id,to?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({book:to,shown:S.book.id,all})}:{});x=await r.json();if(!r.ok)throw Error(x.error)}catch(y){e=y.message}
   if(!o.isConnected)return;if(e)return o.innerHTML=`<p class="hint warn">${esc(e)}</p>`;if(!x.id)return o.innerHTML='';
   const n=`Book ${x.pos} of ${esc(x.series)}`,pc=Math.floor(100*x.done/(x.done+x.left+x.failed)),bad=x.failed?` ${x.failed} part${x.failed==1?'':'s'} didn’t work out.`:'';
-  o.innerHTML=`<p class="hint">${x.state=='ready'?n+' is ready.':x.state=='queued'?`${n} is being prepared, ${pc}% done.`:n+' isn’t prepared yet.'}${bad}</p>${x.state=='no'||x.failed?`<div class="row"><button class="chip" id="nq">${x.state=='no'?`Prepare book ${x.pos} now`:'Try those parts again'}</button></div>`:''}`;
+  const many=S.settings.prep=='claude'?`, about $${Math.ceil(x.rest?.length*(S.settings.claude_model.includes('haiku')?1:2.5))}`:'';
+  o.innerHTML=`<p class="hint">${x.of>1&&x.state=='ready'?`All ${x.of} finished books of ${esc(x.series)} are ready.`:x.state=='ready'?n+' is ready.':x.state=='queued'?`${n} is being prepared, ${pc}% done.`:n+' isn’t prepared yet.'}${bad}</p>${x.state=='no'||x.failed?`<div class="row"><button class="chip" id="nq">${x.state=='no'?`Prepare book ${x.pos} now`:'Try those parts again'}</button></div>`:''}${x.of>1&&x.rest.length>1?`<div class="row"><button class="chip" id="na">Prepare ${x.rest.length==x.of?'all':'the other'} ${x.rest.length} books${many}</button></div><p class="hint">A finished series is only prepared when you ask, one book at a time from the first.</p>`:''}`;
+  if($('#na'))$('#na').onclick=e=>{e.target.disabled=true;ahead(x.id,true)};
   if($('#nq'))$('#nq').onclick=e=>{e.target.disabled=true;ahead(x.id)}}
 const NAMES={local:'Local AI (Ollama)',claude:'Claude',other:'Other AI server',none:'No AI'};
 const list=(id,o)=>`<select id="${id}">${o.map(([k,v])=>`<option value="${esc(k)}">${esc(v)}</option>`).join('')}</select>`;

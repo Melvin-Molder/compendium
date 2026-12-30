@@ -2,7 +2,7 @@
 
 Spoiler rule: every query goes through limits(), and text beyond the listener's
 position never leaves the database, so neither the page nor the AI can see it."""
-import datetime, difflib, json, os, queue, re, sqlite3, sys, tempfile, threading, time, traceback, urllib.parse, urllib.request
+import concurrent.futures, datetime, difflib, itertools, json, os, queue, re, sqlite3, sys, tempfile, threading, time, traceback, urllib.parse, urllib.request
 from collections import Counter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -31,7 +31,7 @@ EDIT_VERSION = "1"
 # (blind test 2026-12-28: about a third of the cost, better profiles). Books listed here were already written by the picked model alone.
 WRITER = "claude-haiku-5-5"
 EDIT_EVERY = 5
-CLASSIC = {"ceb7fb90-8195-4240-ad5f-9cd65e985aea"}      # Azarinth Healer, book 1
+CLASSIC = {"ceb7fb90-8195-4240-ad5f-9cd65e985aea", "b4ab3e48-ecbe-4359-beb3-ef4fa276aa5c"}      # Azarinth Healer, books 1 and 3: made with the first prompts and left as they are
 
 local = threading.local()
 
@@ -107,7 +107,7 @@ def storyteller(p):
             continue
         r = db().execute("select t0 from mark where book=? and href=? and frag=?", (bid, urllib.parse.unquote(loc.get("href", "")).split("#")[0].rsplit("/", 1)[-1], frag)).fetchone()
         if r and not (m.get("isFinished") and r["t0"] > 0.95 * b["duration"]):
-            out[bid] = {**m, "currentTime": r["t0"], "lastUpdate": at, "isFinished": False}
+            out[bid] = {**m, "currentTime": r["t0"], "lastUpdate": at, "isFinished": False, "before": bool(m.get("isFinished"))}
     return out
 
 
@@ -170,6 +170,11 @@ def heard(b, p, earlier=False):
     return max(0.0, (m.get("currentTime") or 0) - MARGIN)
 
 
+def known(b, p, earlier=False):
+    """Heard to the end, now or once before: a place partway a book that was finished earlier is a second time through."""
+    return heard(b, p, earlier) >= b["duration"] or bool((p.get(b["id"]) or {}).get("before"))
+
+
 class View:
     """What the listener may see: one limit per book, nothing for later books."""
 
@@ -192,7 +197,7 @@ class View:
         self.limits = {}
         for b in self.series:
             if b["pos"] < self.book["pos"]:
-                self.limits[b["id"]] = heard(b, p, skip)
+                self.limits[b["id"]] = heard(b, p, skip or known(b, p))
             elif b["id"] == self.book["id"]:
                 self.limits[b["id"]] = cut
         self.cut = min(cut, self.book["duration"])
@@ -212,7 +217,8 @@ class View:
         out = self._ch = []
         for b in self.series:
             if b["id"] in self.limits:
-                for r in db().execute("select * from chapter where book=? and exists(select 1 from sent s where s.book=chapter.book and s.chap=chapter.idx and s.rel<=?) order by idx", (b["id"], self.limits[b["id"]])):
+                lim = self.limits[b["id"]]
+                for r in db().execute("select * from chapter where book=? and (? or exists(select 1 from sent s where s.book=chapter.book and s.chap=chapter.idx and s.rel<=?)) order by idx", (b["id"], lim > b["duration"], lim)):
                     out.append({"b": b["pos"], "c": r["idx"], "title": r["title"], "t0": r["t0"], "done": r["t1"] <= self.limits[b["id"]], "book": b["id"]})
         return out
 
@@ -277,7 +283,7 @@ def get_sheet(v):
         if b["id"] in v.limits:
             for r in db().execute("select chap,rel,kind,json from event where book=? and rel<=? order by idx,rowid", (b["id"], v.limits[b["id"]])):
                 ev.append(([b["pos"], r["chap"], round(r["rel"])], r["kind"], json.loads(r["json"])))
-    return sheet.fold(ev, v.book["series"])
+    return {**sheet.fold(ev, v.book["series"]), "pron": sheet.SHE.get(v.book["series"], ("they", "them"))}
 
 
 STOP = set("""a an and are as at be been but by did do does for from had has have he her hers him his how i if in into is it its me my of on or our she so
@@ -449,10 +455,11 @@ def facts(v, about=()):
         o.append(f"They have finished book {' and '.join(old)}.")
     hero = sheet.HERO.get(v.book["series"])
     if hero:
-        o.append(f"The main character is {hero[0]}. \"She\", \"her\" or \"the main character\" means {hero[1]}, unless the question names someone else." if not about else f"The main character is {hero[0]}.")
+        she, her = sheet.SHE.get(v.book["series"], ("they", "them"))
+        o.append(f"The main character is {hero[0]}. \"{she.title()}\", \"{her}\" or \"the main character\" means {hero[1]}, unless the question names someone else." if not about else f"The main character is {hero[0]}.")
         sh = get_sheet(v)
         if sh["classes"]:
-            o.append(f"{hero[1]}'s classes at this point: " + ", ".join(f"{c['name']} level {c['lvl']}" for c in sh["classes"]) + ".")
+            o.append(f"{hero[1]}'s {'levels' if sh.get('style') else 'classes'} at this point: " + ", ".join(f"{c['name']} level {c['lvl']}" for c in sh["classes"]) + ".")
     if about:
         o.append(f"The question before this one was about {' and '.join(about)}, so \"he\", \"she\" or \"they\" in this question means {' or '.join(about)}, not {hero[1] if hero else 'the main character'}.")
     late = text_between(v, v.cut - 1200)
@@ -564,13 +571,16 @@ def lv(l):
 
 
 def sheet_text(sh, hit):
+    ranks = sh.get("style") == "ranks"
+    how = lambda s: (s["rarity"] or "no rarity").lower() if ranks else lv(s["lvl"])
     o = [f"{sh['name']}'s character sheet:"]
-    o += [f"- Class {c['slot']}: {c['name']}, level {c['lvl']}" for c in sh["classes"]]
+    o += [f"- {c.get('label') or 'Class ' + str(c['slot'])}: {c['name']}, level {c['lvl']}" for c in sh["classes"]]
     o.append("- Stats: " + ", ".join(f"{k} {x['value']}" for k, x in sh["stats"].items()))
     if hit:
-        o += [f"- {s['name']} ({s['type'] or 'General'}, {lv(s['lvl'])}): {s['desc'][-1]['text'] if s['desc'] else ''}" for s in hit]
+        o += [f"- {s['name']} ({s['type'] or 'General'}, {how(s)}): {s['desc'][-1]['text'] if s['desc'] else ''}" for s in hit]
     else:
-        o.append("- Skills: " + ", ".join(f"{s['name']} ({lv(s['lvl'])})" for s in sh["skills"]))
+        kinds = [("Class skills", 1), ("Profession skills", 2), ("Race skills", 3), ("Titles, blessing and bloodline", 0)] if ranks else [("Skills", None)]
+        o += [f"- {t}: " + ", ".join(s["name"] + (f" ({how(s)})" if not ranks or s["rarity"] else "") for s in sh["skills"] if k is None or s["slot"] == k) for t, k in kinds]
     return "\n".join(o)
 
 
@@ -596,7 +606,7 @@ failed = set()     # chapters that didn't work out since the last restart
 
 def writers(a, book):
     """Claude models to try for one chapter, best value first. The picked model steps in if the cheap one keeps sending broken replies."""
-    return [a.model] if not a.claude or book in CLASSIC or a.model == WRITER else [WRITER, WRITER, a.model]
+    return [a.model] if not a.claude or book in CLASSIC else [WRITER, WRITER, a.model]
 
 
 tries = Counter()
@@ -683,7 +693,7 @@ def prep_series(p):
     todo, bs, skip, ask = prep_books(p), books(), settings()["earlier_read"], settings()["next_when"] == "ask"
     for name in dict.fromkeys(b["series"] for b in todo):
         last = max(b["pos"] for b in todo if b["series"] == name)
-        yield [b for b in bs if b["series"] == name and b["pos"] <= last and (b in todo or not ask and heard(b, p, skip) >= b["duration"])]
+        yield [b for b in bs if b["series"] == name and b["pos"] <= last and (b in todo or not ask and known(b, p, skip))]
 
 
 def readiness(b):
@@ -699,12 +709,26 @@ def readiness(b):
     return n
 
 
-def ahead(p):
-    """The book the "prepare it now" button is about: the current one if nothing is preparing it, else the next in its series."""
+def due(p):
+    """The books that may be worked on. A series finished before Compendium knew it costs nothing until the user asks for it."""
+    return list({b["id"]: b for bs in prep_series(p) for b in bs}.values())
+
+
+def ahead(p, shown=None):
+    """The book the "prepare it now" button is about: the current one if nothing is preparing it, else the next in its series.
+    When the page shows another series, the first of its finished books that isn't ready, with how many there are."""
     bs = books()
     b = current(bs, p)
     if not b or not ai.for_books():
         return None
+    s = next((x for x in bs if x["id"] == shown), b)
+    if s["series"] != b["series"]:
+        wanted, skip = {x["id"] for x in prep_books(p)}, settings()["earlier_read"]
+        read = [(x, readiness(x)) for x in bs if x["series"] == s["series"] and (x is s or known(x, p, skip and x["pos"] < s["pos"]))]
+        todo = [(x, n) for x, n in read if n["left"]] or [(x, n) for x, n in read if n["failed"]]
+        x, n = todo[0] if todo else read[-1]
+        return {"id": x["id"], "pos": x["pos"], "series": x["series"], "current": False, **n, "state": "ready" if not n["left"] else "queued" if x["id"] in wanted else "no",
+                "of": len(read), "rest": [y["id"] for y, m in todo if y["id"] not in wanted or m["failed"]]}
     queued, out = {x["id"] for x in prep_books(p)}, None
     for x in (b, after(bs, b)):
         if x:
@@ -716,33 +740,40 @@ def ahead(p):
 
 
 def next_chapter():
-    """Local AI: heard chapters any time, chapters ahead only at night, unless the user asked for the book.
+    return next(iter(note_queue()), None)
+
+
+def note_queue():
+    """The chapters without a summary that may be worked on, most urgent first.
+    Local AI: heard chapters any time, chapters ahead only at night, unless the user asked for the book.
     Claude and other servers (can cost money): heard chapters, then the rest of the books whose turn it is (prep_books).
     Claude also replaces local notes. View.notes() hides a note until its chapter is finished."""
     a = ai.for_books()
     if not a:
-        return None
+        return []
     paid = a.claude
     h = datetime.datetime.now()
     mins = h.hour * 60 + h.minute
     if a.local and 6 * 60 + 40 <= mins < 8 * 60 + 40:      # the morning briefing owns the GPU
-        return None
+        return []
     p, warn = progress()
     todo = db().execute("""select c.*, b.pos, b.series, b.title btitle from chapter c join book b on b.id=c.book
         left join note n on n.book=c.book and n.chap=c.idx and n.stamp=substr(b.stamp,instr(b.stamp,':')+1)||':""" + NOTE_VERSION + """'
         where n.book is null or (? and n.model not like 'claude%') order by b.series, b.pos, c.idx""", (paid,)).fetchall()
-    todo = [c for c in todo if (c["book"], c["idx"]) not in failed]
-    bs, turn = {b["id"]: b for b in books()}, [b["id"] for b in prep_books(p)]
-    if settings()["next_when"] == "ask":
-        todo = [c for c in todo if c["book"] in turn]
-    now = [c for c in todo if c["t1"] <= heard(bs[c["book"]], p)]
-    cur = (current(list(bs.values()), p) or {}).get("id")
-    if now:
-        mine = [c for c in now if c["book"] == cur]
-        return mine[-1] if mine else now[-1]
+    may = {b["id"]: b for b in due(p)}
+    todo = [c for c in todo if (c["book"], c["idx"]) not in failed and c["book"] in may]
+    turn, cur = [b["id"] for b in prep_books(p)], current(books(), p) or {}
     if a.local and mins >= 6 * 60:
         turn = [r["book"] for r in db().execute("select book from wanted order by at")]
-    return next((c for b in turn for c in todo if c["book"] == b), None)
+    here = [c for c in todo if c["series"] == cur.get("series")]
+    now = [c for c in here if c["t1"] <= heard(may[c["book"]], p)]
+    out = [c for c in reversed(now) if c["book"] == cur["id"]] + [c for c in reversed(now) if c["book"] != cur["id"]]
+    out += [c for b in turn for c in here if c["book"] == b and c not in now]
+    # other series, asked for. One job at a time: one book at a time, so the first is ready before the next is begun
+    other = [b for b in may.values() if b["series"] != cur.get("series")]
+    if not paid:
+        other = [b for b in other if readiness(b)["left"]][:1]
+    return out + [c for b in other for c in todo if c["book"] == b["id"] and (b["id"] in turn or c["t1"] <= heard(b, p))]
 
 
 BIO_SCHEMA = {"type": "object", "required": ["people"], "properties": {"people": {"type": "array", "maxItems": 16, "items": {
@@ -780,18 +811,18 @@ BIO_PROMPT_2 = tuned(BIO_PROMPT,
     ("Reply with only a JSON object", "Full text of the chapter, to check facts against (the notes above can be wrong):\n{text}\n\nReply with only a JSON object"))
 
 
-def next_bio(done="biodone", version=BIO_VERSION):
+def next_bio(done="biodone", version=BIO_VERSION, wait=()):
     """The first chapter, in story order, whose people haven't been worked into the profiles, and what checks them if that's the next step."""
-    return next((x for x in (bio_step(bs, done, version) for bs in prep_series(progress()[0])) if x), None)
+    return next((x for x in (bio_step(bs, done, version, wait) for bs in prep_series(progress()[0])) if x), None)
 
 
-def bio_step(bs, done, version):
+def bio_step(bs, done, version, wait=()):
     a = ai.for_books()
     for b in bs:
         b = {**b, "last": db().execute("select max(idx) from chapter where book=?", (b["id"],)).fetchone()[0]}
         for c in db().execute(f"""select c.*, n.json, n.stamp nstamp, d.stamp dstamp{", d.ai by_" if done == "biodone" else ""} from chapter c left join note n on n.book=c.book and n.chap=c.idx
                 left join {done} d on d.book=c.book and d.chap=c.idx where c.book=? order by c.idx""", (b["id"],)):
-            if not c["nstamp"]:
+            if not c["nstamp"] or (c["book"], c["idx"]) in wait:
                 return None
             if c["dstamp"] != f"{version}:{c['nstamp']}":
                 return b, c, None
@@ -975,78 +1006,138 @@ def write_things(b, c):
     print(f"things book {b['pos']:g} ch {c['idx']} {len(rows)} {time.time()-t:.0f}s", flush=True)
 
 
+def write_note(c):
+    rows = db().execute("select para,text from sent where book=? and chap=? order by idx", (c["book"], c["idx"])).fetchall()
+    stamp = db().execute("select stamp from book where id=?", (c["book"],)).fetchone()[0].split(":", 1)[1]
+    txt = ingest.join([(r["para"], r["text"]) for r in rows], 0, 1)
+    words, t, a = txt.split(" "), time.time(), ai.for_books()
+    if not a:
+        return
+    by = a.model
+    if len(words) < 60:
+        note = {"summary": txt, "characters": []}
+    else:
+        note, by = work(a, f"note {c['book']} {c['idx']}", NOTE_SCHEMA, 1600, NOTE_PROMPT.format(series=c["series"], title=c["title"]) + " ".join(words[:14000]), lambda: claude_note(a, c, txt),
+                        alone=bool(db().execute("select 1 from note where book=? and chap=?", (c["book"], c["idx"])).fetchone()))
+    if not note:        # given up; if there was a note already, that one stays
+        failed.add((c["book"], c["idx"]))
+        return
+    low = txt.lower()
+    note["characters"] = [x for x in note["characters"] if x["name"].lower() in low]
+    with db() as d:
+        d.execute("insert or replace into note values(?,?,?,?,?)", (c["book"], c["idx"], f"{stamp}:{NOTE_VERSION}", by, json.dumps(note, ensure_ascii=False)))
+    print(f"note book {c['pos']:g} ch {c['idx']} {len(words)} words {by} {time.time()-t:.0f}s", flush=True)
+
+
+def check_people(b, c, how):
+    try:
+        how(b, c)
+    except (InterruptedError, ai.Down):
+        raise
+    except Exception as e:      # carry on with the unedited entries, try again after a restart
+        print("edit:", repr(e)[:200], flush=True)
+        failed.add(("edit", b["id"], c["idx"]))
+
+
+def write_index(b, c):
+    try:
+        timeline.write(b, c, shared=True)
+    except InterruptedError:
+        raise
+    except Exception as e:
+        if isinstance(e, ai.Down) and (getattr(e, "code", 0) != 400 or re.search("credit|usage limit", str(e))):
+            raise               # nothing wrong with this chapter: later
+        print("timeline:", repr(e)[:300], flush=True)       # leave it out, try again after a restart
+        failed.add(("moments", b["id"], c["idx"]))
+
+
+AT_ONCE = max(1, int(os.environ.get("AT_ONCE") or 6))      # jobs at the same time, only with Claude: a local AI or other server gets one
+
+
+def jobs(busy=()):
+    """Everything that can be done right now, most urgent first, as (key, what, function, arguments).
+    Summaries need only their own chapter, the index also the summaries before it: many at a time. People build on the chapter before, so they go
+    one by one, and so do places and things, but next to each other. busy: the keys being worked on. A chapter waits for its own summary."""
+    a = ai.for_books()
+    if not a:
+        return
+    notes = note_queue()
+    wait = {(c["book"], c["idx"]) for c in notes} | {k[1:] for k in busy if k[0] == "note"}
+    n = datetime.datetime.now()
+    rest = not a.local or not 400 <= n.hour * 60 + n.minute < 520
+
+    def chains():
+        for key, args in (("people", ()), ("things", ("thingdone", THING_VERSION))):
+            x = next_bio(*args, wait=wait) if (key,) not in busy else None
+            if x:
+                where = f"book {x[0]['pos']:g}, chapter {x[1]['idx'] + 1}"
+                if x[2]:
+                    yield (key,), "checking people, " + where, check_people, x
+                else:
+                    yield (key,), ("people, " if key == "people" else "places and things, ") + where, write_bio if key == "people" else write_things, x[:2]
+
+    def summaries():
+        for c in notes:
+            if ("note", c["book"], c["idx"]) not in busy:
+                yield ("note", c["book"], c["idx"]), f"book {c['pos']:g}, chapter {c['idx'] + 1}", write_note, (c,)
+
+    if a.claude:                # the ones that go one by one take longest, so they never wait for a free place
+        yield from chains()
+        yield from summaries()
+    else:
+        yield from summaries()
+        if notes or not rest:
+            return
+        yield from chains()
+    for b, c in timeline.chapters(wait):
+        if ("moments", b["id"], c["idx"]) not in busy:
+            yield ("moments", b["id"], c["idx"]), f"index, book {b['pos']:g}, chapter {c['idx'] + 1}", write_index, (b, c)
+
+
 def worker():
-    last_scan = 0
+    pool, busy, later = concurrent.futures.ThreadPoolExecutor(max_workers=AT_ONCE), {}, {}
+    last_scan, stop, room = 0, 0, AT_ONCE
     while True:
         try:
-            if time.time() - last_scan > 1800:
+            for k, (f, _) in list(busy.items()):
+                if not f.done():
+                    continue
+                del busy[k]
+                e = f.exception()
+                if e is None:
+                    room = min(AT_ONCE, room + 1)
+                elif isinstance(e, InterruptedError):
+                    stop = time.time() + 3
+                else:
+                    print("worker:", repr(e), flush=True)
+                    if isinstance(e, ai.Down):          # no credit, too busy, not there: that goes for every job
+                        stop = time.time() + 60
+                        room = 2 if getattr(e, "code", 0) in (429, 529) else room
+                    else:
+                        later[k] = time.time() + 60
+                    prep.update(state="waiting", what=str(e)[:120])
+            now, scan = time.time(), time.time() - last_scan > 1800
+            if scan and not busy:       # never while something is being written about a book that may change
                 ingest.run(log=lambda m: print(m, flush=True))
-                last_scan = time.time()
+                last_scan, scan = time.time(), False
                 _cache.pop("items", None)
-            c = None if ai.waiting() else next_chapter()
-            if not c and ai.for_books() and not ai.waiting():
-                n = datetime.datetime.now()
-                free = not ai.for_books().local or not 400 <= n.hour * 60 + n.minute < 520
-                x = next_bio() if free else None
-                if x and x[2]:
-                    prep.update(state="working", what=f"checking people, book {x[0]['pos']:g}, chapter {x[1]['idx'] + 1}")
-                    try:
-                        x[2](*x[:2])
-                    except InterruptedError:
-                        raise
-                    except Exception as e:      # carry on with the unedited entries, try again after a restart
-                        print("edit:", repr(e)[:200], flush=True)
-                        failed.add(("edit", x[0]["id"], x[1]["idx"]))
-                    continue
-                if x:
-                    prep.update(state="working", what=f"people, book {x[0]['pos']:g}, chapter {x[1]['idx'] + 1}")
-                    write_bio(*x[:2])
-                    continue
-                x = next_bio("thingdone", THING_VERSION) if free else None
-                if x:
-                    prep.update(state="working", what=f"places and things, book {x[0]['pos']:g}, chapter {x[1]['idx'] + 1}")
-                    write_things(*x[:2])
-                    continue
-                x = timeline.next_chapter() if free else None
-                if x:
-                    prep.update(state="working", what=f"index, book {x[0]['pos']:g}, chapter {x[1]['idx'] + 1}")
-                    try:
-                        timeline.write(*x)
-                    except InterruptedError:
-                        raise
-                    except Exception as e:      # leave it out, try again after a restart
-                        print("timeline:", repr(e)[:300], flush=True)
-                        failed.add(("moments", x[0]["id"], x[1]["idx"]))
-                    continue
-            if not c:
-                prep.update(state="idle", what="")
-                time.sleep(20)
-                continue
-            prep.update(state="working", what=f"book {c['pos']:g}, chapter {c['idx'] + 1}")
-            rows = db().execute("select para,text from sent where book=? and chap=? order by idx", (c["book"], c["idx"])).fetchall()
-            txt = ingest.join([(r["para"], r["text"]) for r in rows], 0, 1)
-            words = txt.split(" ")
-            t = time.time()
             a = ai.for_books()
-            if not a:
+            most = min(room, AT_ONCE) if a and a.claude else 1
+            if a and not scan and now >= stop and len(busy) < most and (a.claude or not ai.waiting()):
+                held = {*busy, *(k for k, t in later.items() if t > now)}
+                for key, what, how, args in itertools.islice(jobs(held), most - len(busy)):
+                    busy[key] = pool.submit(how, *args), what
+            if busy:
+                first = next(iter(busy.values()))[1]
+                prep.update(state="working", what=first + (f" and {len(busy) - 1} more" if len(busy) > 1 else ""))
+                concurrent.futures.wait([f for f, _ in busy.values()], 5, concurrent.futures.FIRST_COMPLETED)
                 continue
-            by = a.model
-            if len(words) < 60:
-                note = {"summary": txt, "characters": []}
+            if now >= stop and not any(t > now for t in later.values()):
+                prep.update(state="idle", what="")
+                later.clear()
+                time.sleep(20)
             else:
-                note, by = work(a, f"note {c['book']} {c['idx']}", NOTE_SCHEMA, 1600, NOTE_PROMPT.format(series=c["series"], title=c["title"]) + " ".join(words[:14000]), lambda: claude_note(a, c, txt),
-                                alone=bool(db().execute("select 1 from note where book=? and chap=?", (c["book"], c["idx"])).fetchone()))
-            if not note:        # given up; if there was a note already, that one stays
-                failed.add((c["book"], c["idx"]))
-                continue
-            low = txt.lower()
-            note["characters"] = [x for x in note["characters"] if x["name"].lower() in low]
-            stamp = db().execute("select stamp from book where id=?", (c["book"],)).fetchone()[0].split(":", 1)[1]
-            with db() as d:
-                d.execute("insert or replace into note values(?,?,?,?,?)", (c["book"], c["idx"], f"{stamp}:{NOTE_VERSION}", by, json.dumps(note, ensure_ascii=False)))
-            print(f"note book {c['pos']:g} ch {c['idx']} {len(words)} words {by} {time.time()-t:.0f}s", flush=True)
-        except InterruptedError:
-            time.sleep(3)
+                time.sleep(3)
         except Exception as e:
             print("worker:", repr(e), flush=True)
             prep.update(state="waiting", what=str(e)[:120])
@@ -1101,7 +1192,7 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, {"book": None, "books": [], "chapters": [], "sources": sources(), "prep": {**prep, "done": 0, "total": 0}, **choices()})
             v = View(a.get("book"), a.get("t"))
             if u.path == "/api/ahead":
-                return self.send(200, ahead(progress()[0]) or {})
+                return self.send(200, ahead(progress()[0], a.get("book")) or {})
             if u.path == "/api/place":
                 return self.send(200, place(v))
             if u.path == "/api/state":
@@ -1112,7 +1203,7 @@ class H(BaseHTTPRequestHandler):
                         done += bool(db().execute("select 1 from note where book=? and chap=?", (ch["book"], ch["c"])).fetchone())
                 return self.send(200, {"book": v.book, "books": books(), "cut": v.cut, "live": {"book": v.live["id"], "t": v.live_t}, "manual": v.manual, "chap": v.chap,
                                        "chapters": v.chapters(), "warning": v.warning, "sources": sources(), "sheet": v.book["series"] in sheet.HERO,
-                                       "prep": {**prep, "done": done, "total": tot, "asked": any(b["id"] == v.book["id"] for b in prep_books(progress()[0]))}, **choices()})
+                                       "prep": {**prep, "done": done, "total": tot, "asked": any(b["id"] == v.book["id"] for b in due(progress()[0]))}, **choices()})
             if u.path == "/api/sheet":
                 return self.send(200, get_sheet(v) if v.book["series"] in sheet.HERO else {})
             if u.path == "/api/people":
@@ -1161,13 +1252,14 @@ class H(BaseHTTPRequestHandler):
             if self.path == "/api/remove":
                 return self.send(200, {"ok": True}) if ingest.remove_epub(str(d.get("book"))) else self.send(400, {"error": "Only books you added yourself can be removed."})
             if self.path == "/api/prepare":
-                x = ahead(progress()[0])
+                x = ahead(progress()[0], d.get("shown"))
                 if not x or x["id"] != d.get("book"):      # only the book the page shows, so a click can't start a whole series
                     return self.send(400, {"error": "That book can't be prepared right now. Reload the page and try again."})
                 with db() as c:
-                    c.execute("insert or replace into wanted values(?,?)", (x["id"], int(time.time())))
-                failed.difference_update([k for k in failed if x["id"] in k])      # another try for what didn't work out
-                return self.send(200, ahead(progress()[0]))
+                    ids = [x["id"], *(x.get("rest") or [] if d.get("all") is True else [])]
+                    c.executemany("insert or replace into wanted values(?,?)", [(i, int(time.time())) for i in ids])
+                failed.difference_update([k for k in list(failed) if set(ids) & set(k)])      # another try for what didn't work out
+                return self.send(200, ahead(progress()[0], d.get("shown")))
             if self.path == "/api/warm":
                 threading.Thread(target=ai.warm, daemon=True).start()
                 return self.send(200, {"ok": True})

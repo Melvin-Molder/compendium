@@ -9,7 +9,7 @@ Working name, early days, no release yet.
 - **AI**, your choice, set on the page: local through [Ollama](https://ollama.com), Claude with your own key, or any server with an OpenAI-style address (LM Studio, llama.cpp, most cloud services). Answering questions and preparing books are separate choices.
 - **No AI** works too: search finds the book's own lines, up to your place.
 - **The book's own lines** are shown under each answer, picked without AI, so a wrong answer is easy to spot.
-- **Character sheet** for LitRPG: needs rules per series. So far there is one series.
+- **Character sheet** for LitRPG: needs rules per series. There are two kinds so far: skills with levels (Azarinth Healer) and skills with rarities on a status screen (The Primal Hunter).
 
 Python standard library only. Copy `compose.example.yml` to `compose.yml`, make a `data` folder that user 1000 can write to, and start it. There is no login yet, so don't put it on the internet.
 
@@ -25,7 +25,9 @@ Books are prepared in the background: a summary, people, places and things for e
 
 Settings also has when the next book of a series is prepared: when you start it, when you finish the one before it, when a set percent of that one is left, or only when you ask. A button prepares it right away with any of them.
 
+With Claude, up to six jobs run at the same time (`AT_ONCE`); people, and places and things, still go chapter by chapter because each builds on the one before. A series you finished earlier is only prepared when you ask for it.
+
 ## Before the first release candidate
 
-- Character sheets for more than one series
+- Character sheets for more series
 - A login

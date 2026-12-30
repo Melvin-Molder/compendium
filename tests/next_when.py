@@ -28,11 +28,12 @@ def fill(b, model="claude-haiku-5-5", steps=4, upto=10):
         for i in range(upto):
             d.execute("insert or replace into note values(?,?,?,?,?)", (b, i, "x:" + s.NOTE_VERSION, model, "{}"))
             if steps > 1: d.execute("insert or replace into biodone(book,chap,stamp,ai) values(?,?,?,?)", (b, i, f"{s.BIO_VERSION}:x:{s.NOTE_VERSION}", model))
+            if steps > 1: d.execute("insert or replace into editdone values(?,?,?)", (b, i, f"{s.EDIT_VERSION}:{s.BIO_VERSION}:x:{s.NOTE_VERSION}"))
             if steps > 2: d.execute("insert or replace into thingdone values(?,?,?)", (b, i, f"{s.THING_VERSION}:x:{s.NOTE_VERSION}"))
             if steps > 3: d.execute("insert or replace into momentdone values(?,?,?)", (b, i, T.VERSION))
 def wipe():
     with s.db() as d:
-        for t in ("note", "biodone", "thingdone", "momentdone", "wanted"): d.execute("delete from " + t)
+        for t in ("note", "biodone", "thingdone", "momentdone", "editdone", "wanted"): d.execute("delete from " + t)
     s.failed.clear()
 def nxt():
     c = s.next_chapter(); return c and (c["book"], c["idx"])
@@ -79,4 +80,28 @@ clock(12); is_("by day it waits", nxt(), None)
 with s.db() as d: d.execute("insert into wanted values('2',2)")
 is_("unless asked for", nxt(), ("2", 0)); clock(7); is_("never during the morning break", nxt(), None)
 put(prep="none"); is_("no AI: no button", s.ahead(place), None)
+
+# another series, finished before: free until asked for, then one book at a time
+with s.db() as d:
+    for b in "78":
+        d.execute("insert into book(id,title,series,pos,duration,stamp,source) values(?,?,?,?,?,?,?)", (b, "B" + b, "Old", int(b), 1000, "v:x", "storyteller"))
+        d.executemany("insert into chapter values(?,?,?,?,?)", [(b, i, f"Chapter {i}", i * 100, i * 100 + 100) for i in range(10)])
+def seen(): at(b1=1000, b2=500); place.update({b: {"currentTime": 1000, "lastUpdate": 0, "isFinished": True} for b in "78"})
+def want(*b):
+    with s.db() as d: d.executemany("insert or replace into wanted values(?,1)", [(x,) for x in b])
+clock(12); seen()
+for mode in s.NEXT_WHEN:
+    put(prep="claude", next_when=mode); wipe(); fill("1"); fill("2")
+    is_(mode + ": a finished series costs nothing", (nxt(), s.next_bio(), T.next_chapter()), (None, None, None))
+put(next_when="finish"); place["7"].update(currentTime=100, isFinished=False, before=True); a = s.ahead(place, "8")
+is_("a book heard again still counts as finished", a["of"], 2); is_("and is known to the end from a later one", s.View("8").limits["7"], 1001)
+a = s.ahead(place, "8"); is_("its button is for the first book", (a["id"], a["state"], a["of"], a["rest"]), ("7", "no", 2, ["7", "8"]))
+is_("the current series keeps its own button", s.ahead(place, "2")["id"], "3")
+want("7", "8"); is_("asked for: the first book first", nxt(), ("7", 0)); fill("7", steps=1)
+is_("then its people, while the next book's summaries are made", (nxt(), step(s.next_bio())), (("8", 0), ("7", 0)))
+put(prep="local"); fill("7", model="m", steps=1); fill("1", model="m"); fill("2", model="m"); clock(2)
+is_("a local AI finishes the first book before the next", nxt(), None); put(prep="claude"); fill("7", steps=1); fill("1"); fill("2"); clock(12)
+fill("7"); is_("then the next", (nxt(), s.ahead(place, "8")["id"], s.ahead(place, "8")["rest"]), (("8", 0), "8", []))
+fill("8"); is_("all ready", (nxt(), s.ahead(place, "7")["state"]), (None, "ready"))
+wipe(); want("7"); fill("1"); is_("the book being heard goes first", nxt()[0], "2")
 print("failed:", bad); sys.exit(bool(bad))

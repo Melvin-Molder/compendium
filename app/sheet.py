@@ -1,13 +1,16 @@
 """Character sheet: reads the book's own stat blocks and 'ding' messages into
 timed events, then folds only the events heard so far into a sheet."""
 import re
+import ranks
 
 LVL = r"(?:(\d)(?:st|nd|rd|th)[ -]?(?:tier )?)?(?:lvl|level)\.? ?(\d[\d,]*)"
 NAME = r"([A-Z][^\n–:“”‘]*?)"
 WORDS = {w: i for i, w in enumerate("zero one two three four five six seven eight nine ten".split())}
 STATS = ["Vitality", "Endurance", "Strength", "Dexterity", "Intelligence", "Wisdom"]
 POOLS = ["Health", "Stamina", "Mana"]
-HERO = {"Azarinth Healer": ("Ilea Spears", "Ilea")}
+HERO = {"Azarinth Healer": ("Ilea Spears", "Ilea"), "The Primal Hunter": ("Jake Thayne", "Jake")}
+SHE = {"Azarinth Healer": ("she", "her"), "The Primal Hunter": ("he", "him")}
+RANKED = {"The Primal Hunter"}      # skills have a rarity instead of a level: ranks.py reads these
 
 
 def clean(n):
@@ -25,6 +28,8 @@ def level(tier, n):
 
 def parse(paras, series):
     """paras: [(idx, chap, rel, text)] of one book -> [(idx, chap, rel, kind, data)]"""
+    if series in RANKED:
+        return ranks.parse(paras, HERO[series][1], HERO[series][0])
     first = HERO[series][1]
     T = [p[3] for p in paras]
     near = [first in t for t in T]
@@ -141,6 +146,8 @@ def describe(T, i, name, lv, rest, add, typ=None):
 
 def fold(events, series):
     """events: [(where, kind, data)] already cut at the listener's position."""
+    if series in RANKED:
+        return ranks.fold(events, HERO[series][0])
     classes, skills, stats, options, kills = {}, {}, {}, {}, []
     since = 0
 
