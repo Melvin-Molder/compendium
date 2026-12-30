@@ -1205,6 +1205,10 @@ def choices():
             "other": ai.other_models(), "ready": [e for e in ai.ENGINES if ai.ready(e)], "login": auth.state(), "ollama": ai.OLLAMA, "trials": trial.results()}
 
 
+class Server(ThreadingHTTPServer):
+    request_queue_size = 128        # Python's own 5 drops visitors when many requests come at once
+
+
 class H(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     timeout = 120
@@ -1482,9 +1486,12 @@ def patient(words, every=10):
 
 
 if __name__ == "__main__":
+    if not os.access(os.path.dirname(DB), os.W_OK | os.X_OK):
+        time.sleep(5)       # it is started again at once: keep the log readable
+        sys.exit(f"Compendium can't write to its data folder. On the machine it runs on, in the folder with compose.yml: sudo chown -R {os.getuid()}:{os.getgid()} data")
     ingest.run(log=lambda m: print(m, flush=True))
     threading.Thread(target=worker, daemon=True).start()
     import gemini
     gemini.start(sys.modules[__name__])
     auth.hello()
-    ThreadingHTTPServer(("0.0.0.0", 8200), H).serve_forever()
+    Server(("0.0.0.0", 8200), H).serve_forever()

@@ -31,7 +31,7 @@ class Idp(BaseHTTPRequestHandler):
         e = lambda d: base64.urlsafe_b64encode(json.dumps(d).encode()).decode().rstrip("=")
         self.out({"id_token": e({"alg": "RS256"}) + "." + e(c) + ".x", "access_token": "a"})
 def serve(h):
-    s = ThreadingHTTPServer(("127.0.0.1", 0), h); threading.Thread(target=s.serve_forever, daemon=True).start(); return s.server_address[1]
+    s = server.Server(("127.0.0.1", 0), h); threading.Thread(target=s.serve_forever, daemon=True).start(); return s.server_address[1]
 IDP, PORT = f"http://127.0.0.1:{serve(Idp)}", serve(server.H)
 SITE = f"http://127.0.0.1:{PORT}"
 def ask(m, p, d=None, jar=None, **h):
