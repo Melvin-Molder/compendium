@@ -6,7 +6,16 @@ I made it for LitRPG. These series run for many long books, with a huge cast and
 
 It works with other books too. The character sheet is the only part made just for LitRPG.
 
-> This is an early version under a working name. There is no official release yet.
+<p>
+  <img src="docs/sheet.png" width="24%" alt="The character sheet: a level 8 Baker with her stats and how much each has grown">
+  <img src="docs/ask.png" width="24%" alt="A question about the story, the answer, and lines from the book under it">
+  <img src="docs/people.png" width="24%" alt="The list of people met so far, with one line about each">
+  <img src="docs/story.png" width="24%" alt="Summaries of the chapters that are finished">
+</p>
+
+*The first picture shows a made-up LitRPG book. The others show The Hound of the Baskervilles, up to chapter 6, prepared by a local AI.*
+
+> This is an early test version, so things can still change. Problems and ideas are welcome under [Issues](https://github.com/Melvin-Molder/compendium/issues).
 
 ## What it does
 
