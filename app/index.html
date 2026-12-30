@@ -138,7 +138,7 @@ async function load(){
   plain=S.book.source=='epub';
   $('#where').innerHTML=`<b>${esc(named(S.book,', book '))}</b>`+(plain?`<span>${c?`Finished ${esc(c.title)}`:'No chapter finished yet'}</span>`:`<span${S.manual?' class="man"':''}>${S.manual?'Set by hand: ':''}${c?esc(c.title)+', ':''}${hms(S.cut)}</span>`);
   engines();
-  sheet=null;memo={};render();loadTerms().then(()=>{for(const t of['ask','people','story'])link(pane(t))}).catch(()=>{});
+  sheet=ppl=null;memo={};render();loadTerms().then(()=>{for(const t of['ask','people','story'])link(pane(t))}).catch(()=>{});
 }
 const SHORT={local:'Local',claude:'Claude',other:'Server',none:'Search'};
 function engines(){ // who can answer now; a choice made here lasts until the page is reloaded
