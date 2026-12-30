@@ -76,3 +76,7 @@ In some books everybody gets the same messages. `mine` sorts that out:
 ## Spoilers
 
 Everything on a sheet is timed at the line it comes from, and a whole sheet at its last line. Nothing shows before that has been heard. `tests/series_check.py` checks this for your examples.
+
+## Sharing it
+
+Send it as a pull request. By doing that you agree that it is shared under the same license as the rest (AGPL-3.0). Only the rules go in: no book text beyond the short fixed messages they look for.

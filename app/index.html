@@ -447,7 +447,8 @@ $('#gear').onclick=()=>{if(!S)return;shown=null;const s=S.settings,who=Object.en
   <label class="c" id="stl"><input type="checkbox" id="st"${s.think?' checked':''}> <span>Let it think before every answer. More answers are right, but they take about three times as long.</span></label>
   <label class="c"><input type="checkbox" id="sr"${s.earlier_read?' checked':''}> <span>I’ve read all earlier books in a series, even if ${S.sources[0]||'their place here'} doesn’t say so</span></label>
   <p class="hint">Chapter notes: ${S.prep.done} of ${S.prep.total} ${plain?'finished':'heard'} chapters ready.${S.prep.state=='working'?` Working on ${esc(S.prep.what)}.`:S.prep.state=='waiting'?` Stopped for now: ${esc(S.prep.what)}`:''}</p>${S.warning?`<p class="hint warn">${esc(S.warning)}</p>`:''}<p class="hint warn" id="sx" role="alert"></p><div class="row"><button class="go" id="sv">Save</button></div>
-  <section><h2>Login</h2><p class="hint">${signin()}</p>${S.login.fixed?'':'<button class="chip" id="lg">Change login</button>'}</section>`);
+  <section><h2>Login</h2><p class="hint">${signin()}</p>${S.login.fixed?'':'<button class="chip" id="lg">Change login</button>'}</section>
+  <p class="hint">Compendium is free software (AGPL-3.0), without warranty. <a href="https://github.com/Melvin-Molder/compendium" target="_blank" rel="noopener" style="color:var(--c1)">Source code</a></p>`);
   if($('#lg'))$('#lg').onclick=login;
   $('#se').value=s.engine;$('#sp').value=s.prep;$('#sn').value=s.next_when;$('#sc').value=s.next_left;ahead();$('#sm').value=s.claude_model;if($('#sl'))$('#sl').value=s.local_model;$('#ou').value=s.other_url;$('#om').value=s.other_model;
   document.querySelectorAll('.ai').forEach(x=>x.insertAdjacentHTML('beforeend',`<div class="row"><button class="chip" data-try="${x.dataset.ai}">Test this AI</button></div><div class="hint res" aria-live="polite"></div>`));
