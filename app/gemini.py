@@ -1,4 +1,4 @@
-"""Compendium for Gemini: a small MCP server on its own port, so the website (which has no login) is never reachable through it.
+"""Compendium for Gemini: a small MCP server on its own port, so the website (which has its own login, or none) is never reachable through it.
 
 Every request needs a Pocket ID access token made for this connection and for one person. Answers come from View(), so the
 spoiler limit is the same as on the site. Standard library only."""

@@ -136,6 +136,7 @@ let drawn,turn=0,memo={},plain=false; // plain: a book without audio, so no time
 const named=(b,mid=' ')=>b.source=='epub'&&b.series==b.title?b.title:b.series+mid+b.pos;
 const timed=pos=>S.books.find(b=>b.series==S.book.series&&b.pos==pos)?.source!='epub';
 const clock=w=>timed(w[0])?hms(w[2]):'';
+const F=fetch;fetch=async(...a)=>{const r=await F(...a);if(r.status==401)location.href='/login';return r}; // signed out meanwhile
 async function get(u,x){const k=u+qs(x);if(u!='state'&&memo[k])return memo[k];const n=turn,r=await fetch('/api/'+u+qs(x)),d=await r.json();
   if(n!=turn)return new Promise(()=>{}); // another place was picked meanwhile: this answer must not be drawn
   if(!r.ok)throw Error(d.error);return u=='state'?d:memo[k]=d}
@@ -445,7 +446,9 @@ $('#gear').onclick=()=>{if(!S)return;shown=null;const s=S.settings,who=Object.en
   <label for="ok">API key, if it needs one</label><input id="ok" type="password" autocomplete="off" placeholder="${s.other_key?'Saved. Paste a new one to replace it':'None'}"><p class="hint">For LM Studio, llama.cpp and most cloud services: anything with an OpenAI-style address. Parts of the book are sent there, and a paid service will bill you.</p></section>
   <label class="c" id="stl"><input type="checkbox" id="st"${s.think?' checked':''}> <span>Let it think before every answer. More answers are right, but they take about three times as long.</span></label>
   <label class="c"><input type="checkbox" id="sr"${s.earlier_read?' checked':''}> <span>I’ve read all earlier books in a series, even if ${S.sources[0]||'their place here'} doesn’t say so</span></label>
-  <p class="hint">Chapter notes: ${S.prep.done} of ${S.prep.total} ${plain?'finished':'heard'} chapters ready.${S.prep.state=='working'?` Working on ${esc(S.prep.what)}.`:S.prep.state=='waiting'?` Stopped for now: ${esc(S.prep.what)}`:''}</p>${S.warning?`<p class="hint warn">${esc(S.warning)}</p>`:''}<p class="hint warn" id="sx" role="alert"></p><div class="row"><button class="go" id="sv">Save</button></div>`);
+  <p class="hint">Chapter notes: ${S.prep.done} of ${S.prep.total} ${plain?'finished':'heard'} chapters ready.${S.prep.state=='working'?` Working on ${esc(S.prep.what)}.`:S.prep.state=='waiting'?` Stopped for now: ${esc(S.prep.what)}`:''}</p>${S.warning?`<p class="hint warn">${esc(S.warning)}</p>`:''}<p class="hint warn" id="sx" role="alert"></p><div class="row"><button class="go" id="sv">Save</button></div>
+  <section><h2>Login</h2><p class="hint">${signin()}</p>${S.login.fixed?'':'<button class="chip" id="lg">Change login</button>'}</section>`);
+  if($('#lg'))$('#lg').onclick=login;
   $('#se').value=s.engine;$('#sp').value=s.prep;$('#sn').value=s.next_when;$('#sc').value=s.next_left;ahead();$('#sm').value=s.claude_model;if($('#sl'))$('#sl').value=s.local_model;$('#ou').value=s.other_url;$('#om').value=s.other_model;
   document.querySelectorAll('.ai').forEach(x=>x.insertAdjacentHTML('beforeend',`<div class="row"><button class="chip" data-try="${x.dataset.ai}">Test this AI</button></div><div class="hint res" aria-live="polite"></div>`));
   if($('#sb'))$('#sb').onclick=()=>choose(S.book.id);
@@ -469,6 +472,13 @@ $('#gear').onclick=()=>{if(!S)return;shown=null;const s=S.settings,who=Object.en
     const l=+$('#sc').value;if($('#sn').value=='left'&&!(Number.isInteger(l)&&l>=1&&l<=100))return $('#sx').textContent='The percent left must be a whole number from 1 to 100.';
     try{await save({engine:u[0],prep:u[1],next_when:$('#sn').value,...$('#sn').value=='left'?{next_left:l}:{},earlier_read:$('#sr').checked,think:$('#st').checked,...part.local(),...part.claude(),...part.other()});delete $('#eng').dataset.set;$('#dlg').close();load()}catch(x){$('#sx').textContent=x.message}};
 };
+const signin=()=>{const l=S.login;return l.mode=='off'?'Nobody has to sign in.'+(l.fixed?' This is set where Compendium is started (LOGIN=none).':' Everyone who can reach this address can use it.'):'You sign in with '+[l.oidc,l.password&&'a password'].filter(Boolean).map(esc).join(' or ')+'.'};
+const login=()=>{const l=S.login,on=l.mode=='on';open(head('Login')+`<p class="hint">${signin()}</p><form id="lf"><input type="text" name="username" autocomplete="username" value="compendium" hidden>${l.password?'<label for="lo">Current password</label><input id="lo" type="password" autocomplete="current-password">':''}
+  <label for="ln">New password</label><input id="ln" type="password" autocomplete="new-password"><label for="lr">New password again</label><input id="lr" type="password" autocomplete="new-password"><p class="hint warn" id="lx" role="alert"></p>
+  <div class="row"><button class="go">${l.password?'Change':'Set'} password</button></div></form><div class="row">${on?'<button class="chip" id="lq">Sign out</button>':''}${l.password&&!l.oidc?'<button class="chip" id="lz">Turn login off</button>':''}</div>`);
+  const go=d=>post('login',{old:$('#lo')?.value,...d}).then(()=>location.reload()).catch(x=>$('#lx').textContent=x.message);
+  $('#lf').onsubmit=e=>{e.preventDefault();$('#ln').value==$('#lr').value?go({do:'password',password:$('#ln').value}):$('#lx').textContent='The two new passwords aren’t the same.'};
+  if($('#lq'))$('#lq').onclick=()=>go({do:'out'});if($('#lz'))$('#lz').onclick=()=>$('#lo').value?go({do:'none'}):$('#lx').textContent='Enter the current password first.'};
 const verdict=t=>{const h=t.hours,time=h<1?`${Math.max(1,Math.round(h*60))} minutes`:h<10?`${h.toFixed(1)} hours`:`${Math.round(h)} hours`,W={good:'good',fair:'usable',poor:'not good enough'};
   return`<p><b>Answers: ${W[t.answers]}.</b> ${t.right} of ${t.asked} right, and it admitted ${t.honest} of ${t.traps} things the story doesn’t say. About ${Math.max(2,Math.round(t.answer_s))} seconds per answer.</p><p><b>Preparing books: ${W[t.prepare]}.</b> ${!t.long?'It lost the start of a long chapter: its context is probably set too small (32,000 tokens is enough). ':''}${!t.notes?'Its chapter notes were incomplete. ':''}${!t.index?'It couldn’t make the search index, so questions find less. ':''}${t.book?esc(t.book):'An average novel'} would take about ${time}.</p>`};
 /* swipes. The outer 24px are left to Android's own back gesture. */
