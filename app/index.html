@@ -298,11 +298,12 @@ let shown; // what the pop-up is showing, so a swipe can move to its neighbour
 $('#main').onclick=e=>{
   const tw=e.target.closest('[data-term]');if(tw){look_up(tw.dataset.term);return}
   const fo=e.target.closest('[data-foe]');if(fo){const f=foes(sheet)[fo.dataset.foe];return(terms?Promise.resolve():loadTerms()).then(()=>{was=shown=null;entry(foe_entry(f),f.name)})}
+  const nm=e.target.closest('[data-name]');if(nm)return(terms?Promise.resolve():loadTerms()).then(()=>{shown=null;look_up(nm.dataset.name)});
   const br=e.target.closest('[data-brush]');if(br){brush=localStorage.brush=br.dataset.brush;return vPeople()}
   const ar=e.target.closest('[data-art]');if(ar){art=localStorage.art=ar.dataset.art;return vPeople()}
   if(e.target.closest('[data-spot]'))return choose(S.book.id);
   if(e.target.closest('[data-who]'))return open(head('Characters')+`<div class="whos">${S.who.map((w,i)=>`<button data-visit="${i}"${w.series==S.book.series?' aria-current="true"':''}><span><b>${esc(w.name)}</b><small>${esc(w.series)}, book ${w.pos}</small></span>${w.live?'<i>Now listening</i>':''}</button>`).join('')}</div>`);
-  const go=e.target.closest('[data-go]');if(go){sec=localStorage.sec='skills';return vSheet().then(()=>$(`#p-sheet .group[data-slot="${go.dataset.go}"]`)?.scrollIntoView())}
+  const jump=e.target.closest('[data-go]');if(jump){sec=localStorage.sec='skills';return vSheet().then(()=>$(`#p-sheet .group[data-slot="${jump.dataset.go}"]`)?.scrollIntoView())}
   const sc=e.target.closest('[data-sec]');if(sc){sec=localStorage.sec=sc.dataset.sec;return vSheet()}
   const t=e.target,k=t.closest('[data-sk]'),c=t.closest('[data-cl]'),s=t.closest('[data-st]'),m=t.closest('[data-mode]'),a=t.closest('[data-ask]'),p=t.closest('[data-pp]'),z=t.closest('[data-cite]'),r=t.closest('[data-re]');shown=k||c||s||p;
   if(k){const x=sheet.skills[k.dataset.sk],d=x.desc.at(-1);
@@ -423,7 +424,8 @@ const artbar=()=>ppl.people.some(small)?`<div class="try"><span>Portraits</span>
 const pending=()=>S.prep.done<S.prep.total&&S.settings.prep!='none'&&S.prep.asked===false?'<p class="hint">This book isn’t prepared yet. You can start that in Settings.</p>':S.prep.done<S.prep.total?`<p class="hint">Chapter notes are still being written: ${S.prep.done} of ${S.prep.total} ${plain?'finished':'heard'} chapters are ready.</p>`:'';
 async function vPeople(){ppl=await get('people');
   let h=pending()+artbar();
-  if(ppl.fresh.length)h+=`<h2>${plain?'In the chapter you just finished':'In the current chapter'}</h2><div class="quick" style="margin-top:0">${ppl.fresh.map(f=>`<button class="chip" data-ask="Who or what is ${esc(f.name)}?">${esc(f.name)}</button>`).join('')}</div>`;
+  const hero=new Set((sheet?.name||'').split(' ')),fresh=ppl.fresh.filter(f=>!hero.has(f.name));
+  if(fresh.length)h+=`<h2>${plain?'In the chapter you just finished':'In the current chapter'}</h2><div class="quick" style="margin-top:0">${fresh.map(f=>`<button class="chip" data-name="${esc(f.name)}">${esc(f.name)}</button>`).join('')}</div>`;
   h+=ppl.people.length?`<input class="find" id="pf" placeholder="Find someone" aria-label="Find someone"><div id="pl">${ppl.people.map((p,i)=>`<button class="pp${art=='off'?'':' f'}" data-pp="${i}">${face(p)}<div><b>${esc(p.name)}</b><span>${esc(p.who)}</span><span>${p.met?'Last seen':'Mentioned'} in ${esc(at(p.seen))}</span></div></button>`).join('')}</div>`:`<p class="empty">No one here yet. ${S.settings.prep=='none'?'An AI has to prepare the book for this. Pick one in Settings.':'People appear once a chapter you’ve finished has notes.'}</p>`;
   pane('people').innerHTML=h;if($('#pf'))$('#pf').oninput=e=>{const q=e.target.value.toLowerCase();document.querySelectorAll('.pp').forEach(b=>b.style.display=b.textContent.toLowerCase().includes(q)?'':'none')};
 }
