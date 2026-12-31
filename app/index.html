@@ -83,8 +83,7 @@ dialog::backdrop{background:#0009}
 .try{display:flex;align-items:center;gap:8px;margin:14px 0 10px;font-size:14px;color:var(--dim)}
 .try button{text-align:center;padding:0;font-weight:600;min-width:44px;min-height:40px;border:1px solid var(--line);border-radius:8px;background:none;color:var(--ink);font:inherit}.try button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .gain{font-size:14px;color:var(--dim)}.gain b{color:var(--c)}
-.bars{display:block;width:100%;margin-top:10px}.bars.big{touch-action:pan-y;cursor:pointer}
-.ax{display:flex;justify-content:space-between;font-size:12px;color:var(--dim);margin-top:4px}
+.line{touch-action:pan-y;cursor:pointer}
 .pick{min-height:24px;margin:6px 0 0;font-size:15px}.pick b{color:var(--c)}
 .ms{display:grid;grid-template-columns:48px 1fr;gap:6px 12px;margin-top:8px}.ms b{color:var(--c)}
 .tm{color:inherit;text-decoration:underline;text-decoration-color:var(--dim);text-decoration-thickness:1px;text-underline-offset:.22em;cursor:pointer}
@@ -186,30 +185,23 @@ function show(t){
 /* time axis: whole series position in seconds, so charts span books */
 const gx=w=>{const b=S.books.filter(b=>b.series==S.book.series);let t=0;for(const x of b){if(x.pos==w[0])return t+w[2];t+=x.duration}return t};
 const now=()=>gx([S.book.pos,0,S.cut]);
-function chart(h,val,W,H,fill){
-  if(!h.length)return'';const x1=now(),x0=Math.min(gx(h[0][0]),x1-1),v=h.map(p=>val(p[1])),lo=Math.min(...v),hi=Math.max(...v,lo+1);
+function chart(h,val,say=n=>'Level '+n){
+  if(h.length<2)return'';const W=500,H=90,x1=now(),x0=Math.min(gx(h[0][0]),x1-1),v=h.map(p=>val(p[1])),lo=Math.min(...v),hi=Math.max(...v,lo+1);
   const X=w=>((gx(w)-x0)/(x1-x0)*W).toFixed(1),Y=n=>(H-4-(n-lo)/(hi-lo)*(H-10)).toFixed(1);
   let d=`M${X(h[0][0])} ${Y(v[0])}`;h.slice(1).forEach((p,i)=>d+=`H${X(p[0])}V${Y(v[i+1])}`);d+=`H${W}`;
-  return`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${fill?`<path d="${d}V${H}H${X(h[0][0])}Z" fill="var(--c)" opacity=".13"/>`:''}<path d="${d}" fill="none" stroke="var(--c)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`}
+  // each step lasts until the next one: [from, to, what to say]
+  const pts=h.map((p,i)=>{const n=h[i+1],a=at(p[0]),z=n&&at(n[0]);return[+X(p[0]),n?+X(n[0]):W,`<b>${esc(say(p[1]))}</b> ${!n?'since '+esc(a):a==z?'in '+esc(a):`from ${esc(a)} to ${esc(z)}`}`]});
+  return`<svg class="line" data-pts="${esc(JSON.stringify(pts))}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="How it went up over the story"><path d="${d}V${H}H${X(h[0][0])}Z" fill="var(--c)" opacity=".13"/><path d="${d}" fill="none" stroke="var(--c)" stroke-width="2" vector-effect="non-scaling-stroke"/><path class="here" fill="var(--c)" opacity=".35" stroke="var(--c)" vector-effect="non-scaling-stroke"/></svg><p class="pick gain" id="pick" aria-live="polite">Tap the line to see when</p>`}
+function pick(e){ // the level at the tapped moment, over the whole time it lasted
+  const s=e.target.closest('[data-pts]');if(!s)return;const b=s.getBoundingClientRect(),x=(e.clientX-b.left)/b.width*500,p=JSON.parse(s.dataset.pts).reduce((a,q)=>q[0]<=x||x>497.5?q:a);
+  s.querySelector('.here').setAttribute('d',`M${p[0]} 0H${p[1]}V90H${p[0]}Z`);$('#pick').innerHTML=p[2]}
 const steps=l=>(l[0]-1)*20+l[1];
 const recent=w=>now()-gx(w)<5400;
 
-/* class levels: gains per chapter of the current book, rather than a line over listening time */
 function gains(c){let p=0;const m={};c.history.forEach(([w,v])=>{const k=w[0]+'.'+w[1];m[k]=(m[k]||0)+v-p;p=v});return m}
-const chaps=()=>S.chapters.filter(c=>c.b==S.book.pos);
 function gain(c){const g=gains(c),k=c.at[0]+'.'+c.at[1];return g[k]>0?`<b>+${g[k]}</b> in ${esc(at(c.at))}`:`Since ${esc(at(c.gained))}`}
-function bars(cs,H,big){
-  const l=chaps(),W=330,w=W/l.length,gs=cs.map(gains),mx=Math.max(1,...gs.flatMap(g=>l.map(c=>g[c.b+'.'+c.c]||0))),duo=cs.length>1,y0=duo?H/2:H,room=(duo?H/2:H)-2;
-  const r=(i,g,k)=>{const v=g[l[i].b+'.'+l[i].c]||0,b=v>0?Math.max(2,v/mx*room):1;return`<rect data-i="${i}" x="${(i*w+w*.12).toFixed(1)}" y="${(k?y0+1:y0-b).toFixed(1)}" width="${(w*.76).toFixed(1)}" height="${b.toFixed(1)}" fill="${v>0?`var(--c${cs[k].slot})`:'var(--line)'}"/>`};
-  return`<svg class="bars${big?' big':''}" viewBox="0 0 ${W} ${H}" ${big?'data-bars role="img" aria-label="Levels gained in each chapter"':'aria-hidden="true"'}>${gs.map((g,k)=>l.map((_,i)=>r(i,g,k)).join('')).join('')}</svg>`}
-const axis=()=>`<div class="ax"><span>Chapter 1</span><span>${chaps().length}</span></div>`;
 function miles(c){let p=0;const o=[];c.history.forEach(([w,v])=>{for(const m of[10,25,...Array.from({length:40},(_,i)=>50*(i+1))])if(p<m&&v>=m)o.push([m,w]);p=v});
   return`<h2>Milestones</h2><div class="ms">${o.reverse().map(([m,w])=>`<b>${m}</b><span>${esc(at(w))}</span>`).join('')}<b>New</b><span>${esc(at(c.gained))}${c.was.length?`, as ${esc(c.was[0])}`:''}</span></div>`}
-function pick(e){ // a tap picks the nearest chapter with a gain; single bars are too thin to hit
-  const s=e.target.closest('[data-bars]');if(!s)return;const c=sheet.classes[shown.dataset.cl],l=chaps(),g=gains(c),b=s.getBoundingClientRect(),x=(e.clientX-b.left)/b.width*l.length-.5;
-  const hit=l.map((_,i)=>i).filter(i=>g[l[i].b+'.'+l[i].c]>0).sort((a,z)=>Math.abs(a-x)-Math.abs(z-x))[0];if(hit==null)return;
-  s.querySelectorAll('rect').forEach(r=>r.style.opacity=r.dataset.i==hit?1:.4);$('#pick').innerHTML=`<b>+${g[l[hit].b+'.'+l[hit].c]}</b> in ${esc(l[hit].title)}`}
-
 // a look at another series; never remembered, so the page always opens on the book being listened to
 function visit(w){sel=w.live?{}:{book:w.book,visit:1};load()}
 $('#back').onclick=()=>{sel={};load()};
@@ -300,14 +292,14 @@ $('#main').onclick=e=>{
   if(k){const x=sheet.skills[k.dataset.sk],d=x.desc.at(-1);
     open(head(x.name)+(sheet.style?`<div class="lv">${esc(x.rarity||x.type)}</div>`:`<div class="lv">${x.lvl[0]>1?ord(x.lvl[0])+' tier, ':''}level ${x.lvl[1]}</div>`)+
      (d?`<div class="txt">${stages(d.text)}</div>${d.told?`<p class="hint">The ${ord(d.told)} stage is in the story’s own words; the book didn’t read out a text for it.</p>`:x.lvl[0]>1&&!sheet.style&&!d.text.includes(ord(x.lvl[0])+' stage:')?`<p class="hint">The book hasn’t said yet what the ${ord(x.lvl[0])} stage does.</p>`:''}`:'<p class="hint">The book hasn’t read out a description of this skill yet.</p>')+
-     (sheet.style?(x.levels?chart(x.history,v=>v,500,90,1):x.history.length>1?`<h2>${esc(sheet.history||'Rarity')}</h2><dl>${x.history.slice().reverse().map(([w,r])=>`<dt>${esc(r)}</dt><dd>${esc(full(w))}</dd>`).join('')}</dl>`:''):x.history.length>1?chart(x.history,steps,500,90,1):'')+
+     (sheet.style?(x.levels?chart(x.history,v=>v):x.history.length>1?`<h2>${esc(sheet.history||'Rarity')}</h2><dl>${x.history.slice().reverse().map(([w,r])=>`<dt>${esc(r)}</dt><dd>${esc(full(w))}</dd>`).join('')}</dl>`:''):chart(x.history,steps,l=>(l[0]>1?ord(l[0])+' tier, level ':'Level ')+l[1]))+
      `<dl><dt>Type</dt><dd>${esc(x.type||'General')}${d?.category?`, ${esc(d.category)}`:''}</dd><dt>${x.shown?'First shown':'Gained'}</dt><dd>${esc(full(x.gained))}</dd>${x.at&&!sheet.style?`<dt>Last level</dt><dd>${esc(full(x.at))}</dd>`:''}${x.was.length?`<dt>Was</dt><dd>${esc(x.was.join(' → '))}</dd>`:''}${d?`<dt>Text from</dt><dd>${esc(full(d.at))}</dd>`:''}</dl>`+
      x.desc.slice(0,-1).filter(o=>!d.text.includes(o.text.replace(/^1st stage: */,''))).reverse().map(o=>`<details><summary>Earlier version, ${esc(at(o.at))}</summary><div class="txt">${stages(o.text)}</div></details>`).join('')+
      `<div class="row"><button class="chip" data-ask="How ${sheet.pron[0]=='they'?'have':'has'} ${sheet.pron[0]} used ${esc(x.name)} recently?">How ${sheet.pron[0]=='they'?'have':'has'} ${sheet.pron[0]} used it?</button></div>`,x.slot)}
   else if(c){const x=sheet.classes[c.dataset.cl],o=sheet.options.filter(o=>o.from==x.name||x.was.includes(o.from)).filter(o=>o.name!=x.name&&!x.was.includes(o.name));
-    open(head(x.name)+`<div class="lv">Level ${x.lvl}</div><p class="gain">${gain(x)}</p><h2>Levels gained per chapter${S.multi?`, book ${S.book.pos}`:''}</h2>${bars([x],90,1)}${axis()}<p class="pick gain" id="pick" aria-live="polite">Tap a bar to see its chapter</p>${miles(x)}${x.text?`<h2>Description</h2><div class="txt">${esc(x.text)}</div>`:''}<dl>${x.was.length?`<dt>Was</dt><dd>${esc(x.was.join(' → '))}</dd>`:''}<dt>First shown</dt><dd>${esc(full(x.gained))}</dd><dt>Last level</dt><dd>${esc(full(x.at))}</dd></dl>`+
+    open(head(x.name)+`<div class="lv">Level ${x.lvl}</div><p class="gain">${gain(x)}</p>${chart(x.history,v=>v)}${miles(x)}${x.text?`<h2>Description</h2><div class="txt">${esc(x.text)}</div>`:''}<dl>${x.was.length?`<dt>Was</dt><dd>${esc(x.was.join(' → '))}</dd>`:''}<dt>First shown</dt><dd>${esc(full(x.gained))}</dd><dt>Last level</dt><dd>${esc(full(x.at))}</dd></dl>`+
      (o.length?`<details><summary>Evolutions offered but not taken so far (${o.length})</summary>${o.map(y=>`<div class="txt"><b>${esc(y.name)}</b>${esc(y.text)}</div>`).join('')}</details>`:''),x.slot)}
-  else if(s){const x=sheet.stats[s.dataset.st];open(head(s.dataset.st)+`<div class="lv">${x.value.toLocaleString('en-US')}</div>${chart(x.history,v=>v,500,90,1)}<dl>${x.history.slice(-8).reverse().map(p=>`<dt>${p[1].toLocaleString('en-US')}</dt><dd>${esc(full(p[0]))}</dd>`).join('')}</dl>`)}
+  else if(s){const x=sheet.stats[s.dataset.st];open(head(s.dataset.st)+`<div class="lv">${x.value.toLocaleString('en-US')}</div>${chart(x.history,v=>v,n=>n.toLocaleString('en-US'))}<dl>${x.history.slice(-8).reverse().map(p=>`<dt>${p[1].toLocaleString('en-US')}</dt><dd>${esc(full(p[0]))}</dd>`).join('')}</dl>`)}
   else if(m)ask(m.textContent,m.dataset.mode);
   else if(a)go(a.dataset.ask);
   else if(z){const x=chat[z.dataset.m].src.find(y=>y.n==z.dataset.cite);if(x)open(head(at([x.b,x.c,x.t]))+`<p class="hint">${x.note?"AI chapter note, ":""}book ${x.b}${timed(x.b)?`, ${hms(x.t)}`:''}</p><div class="txt">${esc(x.text)}</div>`)}
