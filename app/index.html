@@ -35,7 +35,7 @@ body{overflow-x:clip}
 .new{color:var(--c2);font-size:.8125rem;margin-left:7px}
 .find{width:100%;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:14px 0 4px}
 .kill{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);width:100%}
-.kill span{color:var(--dim)}
+.kill span{color:var(--dim)}button.kill{text-align:left}.kill>span{text-align:right}
 .quick{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}
 .chip{border:1px solid var(--line);border-radius:20px;padding:8px 14px;min-height:40px}
 .chip:hover{border-color:var(--c1)}
@@ -232,7 +232,7 @@ function layout(s,st,grp,kills){
   const facts=s.groups?`<dl class="facts">${Object.entries(s.facts).map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`:'';
   const card=k=>`<button class="card" data-sk="${ix(k)}">${s.groups&&!k.rarity&&!k.slot?`<span>${esc(k.name)}${isNew(k)}</span></button>`:s.style?`<em><small${k.rarity?' class="rar"':''}>${esc(k.rarity||k.type)}</small></em><span>${esc(k.name)}${isNew(k)}</span></button>`:`<em><b>${k.lvl[1]}</b><small>${ord(k.lvl[0])} tier${full(k)?', full':''}</small></em><span>${esc(k.name)}${isNew(k)}</span></button>`}`;
   const both=slot=>s.style?`<div class="two">${grp(slot).map(card).join('')}</div>`:[...new Set(['Active','Passive',...grp(slot).map(k=>k.type||'')])].map(x=>{const g=grp(slot).filter(k=>(k.type||'')==x);return g.length?`${x?`<p class="hint">${x}</p>`:''}<div class="two">${g.map(card).join('')}</div>`:''}).join('');
-  const count=k=>`<small>${k}</small>`,sorts=[['stats','Stats'],['skills','Skills',s.skills.length-(s.style?grp(0).length:0)],...(s.style&&(!s.groups||grp(0).length)?[['gen',s.titles||'Titles',grp(0).length]]:[]),...(s.groups&&!kills?[]:[['kills','Kills',s.kills.reduce((a,x)=>a+x.n,0)]])];
+  const count=k=>`<small>${k}</small>`,sorts=[['stats','Stats'],['skills','Skills',s.skills.length-(s.style?grp(0).length:0)],...(s.style&&(!s.groups||grp(0).length)?[['gen',s.titles||'Titles',grp(0).length]]:[]),...(s.groups&&!kills?[]:[['kills','Kills']])];
   if(!sorts.some(x=>x[0]==sec))sec='stats';
   const group=(slot,name,more)=>grp(slot).length?`<section class="group" data-slot="${slot}"><h2>${esc(name)}${more||''}</h2>${both(slot)}</section>`:'';
   // skills of no class: the few that are used first, then the many resistances as a short list, highest tier and level first
@@ -245,12 +245,32 @@ function layout(s,st,grp,kills){
   return hero(s)+`<div class="levels">${s.classes.map((c,i)=>`<button data-slot="${c.slot}" ${s.groups?`data-cl="${i}"`:`data-go="${c.slot}"`}><b>${c.lvl}</b><span>${esc(c.name)}${c.label?`<small>${esc(c.label)}</small>`:''}</span></button>`).join('')}</div>
    <div class="seg">${sorts.map(([k,l,m])=>`<button data-sec="${k}" aria-pressed="${sec==k}">${l}${m?count(m):''}</button>`).join('')}</div>${body[sec]()}`}
 
+const lvn=x=>+(x.lvl||'').replace(/,/g,'')||0;
+const range=l=>{const n=l.map(lvn).filter(Boolean),a=Math.min(...n),b=Math.max(...n);return n.length?a==b?`level ${a}`:`levels ${a} to ${b}`:''};
+const whose=s=>s.pron[1]=='him'?'his':s.pron[1]=='her'?'her':'their';
+// everything the book announced as killed, each kind once, strongest first. Never a total: many more die without the book saying so
+function foes(s){
+  if(s.foes)return s.foes;const m=new Map();
+  for(const x of s.kills){const k=x.name.toLowerCase();if(!m.has(k))m.set(k,{name:x.name,l:[]});m.get(k).l.push(x)}
+  return s.foes=[...m.values()].map(f=>({...f,top:Math.max(...f.l.map(lvn))})).sort((a,b)=>b.top-a.top)}
+function killed(s){
+  const own=whose(s),row=(f,i)=>`<button class="kill" data-foe="${i}"><div>${esc(f.name)}${f.l.every(x=>x.group)?` <span>with ${own} group</span>`:''}<br><span>${f.l.length>1?'Last in ':''}${esc(at(f.l.at(-1).at))}</span></div>${f.top?`<b>${f.top}</b>`:''}</button>`,l=foes(s).map(row);
+  return(l.length?'<p class="hint">The kills the book announces. Others are only mentioned in the story.</p>':'')+l.slice(0,15).join('')+(l.length>15?`<details><summary>${l.length-15} more</summary>${l.slice(15).join('')}</details>`:'')}
+// the glossary or people entry a kill belongs to; without one, an entry made of just the kills
+function foe_entry(f){
+  const n=f.name.toLowerCase(),is=x=>[x.name,...x.aka].some(a=>[n,n+'s'].includes(a.toLowerCase())),g=things.filter(x=>x.kind!='place'&&is(x));
+  const x=g.find(x=>x.name.toLowerCase()==n)||g.find(x=>x.kind=='creature')||g[0];if(x)return{x};
+  const q=ppl.people.find(is);return q?{person:1,x:q}:{x:f.x||(f.x={name:f.name,aka:[],kind:'creature',who:'',bio:'',log:[]})}}
+function kills_of(x){
+  const c=new Map();for(const f of sheet?foes(sheet):[])if(foe_entry(f).x==x)for(const k of f.l){const w=k.at[0]+'.'+k.at[1];c.has(w)?c.get(w).push(k):c.set(w,[k])}
+  if(!c.size)return'';const l=[...c.values()].sort((a,b)=>b[0].at[0]-a[0].at[0]||b[0].at[1]-a[0].at[1]);
+  return`<h2>Killed by ${esc(sheet.name.split(' ')[0])}${l.flat().every(k=>k.group)?` and ${whose(sheet)} group`:''}</h2>`+l.map(v=>{const o=[...new Set(v.map(k=>k.name))].filter(n=>n.toLowerCase()!=x.name.toLowerCase());return`<div class="kill"><div>${esc(at(v[0].at))}${o.length?`<br><span>${esc(o.join(', '))}</span>`:''}</div><span>${range(v)}</span></div>`}).join('')}
 async function vSheet(){
   sheet=sheet||await get('sheet');const s=sheet;
   if(!s.skills?.length&&!s.classes?.length){pane('sheet').innerHTML=(s.name?hero(s):'')+'<p class="empty">Nothing on the character sheet yet. It fills in as you listen.</p>';return}
   const st=(s.groups?Object.keys(s.stats):s.style?['Perception','Agility','Strength','Vitality','Endurance','Toughness','Wisdom','Intelligence','Willpower']:['Vitality','Endurance','Strength','Dexterity','Intelligence','Wisdom']).filter(k=>s.stats[k]);
   const grp=(slot,t)=>s.skills.filter(k=>(k.slot||0)==slot&&(!t||(k.type||'')==t));
-  const kl=s.kills.filter(x=>x.lvl&&!x.lvl.includes('?')).map(x=>({...x,l:+x.lvl.replace(/,/g,'')})).sort((a,b)=>b.l-a.l).slice(0,8).map(x=>`<div class="kill"><div>${esc(x.name)}${x.group?` <span>with ${s.pron[1]==='him'?'his':s.pron[1]==='her'?'her':'their'} group</span>`:''}<br><span>${esc(at(x.at))}</span></div><b>${x.l}</b></div>`).join('');
+  const kl=killed(s);
   pane('sheet').innerHTML=layout(s,st,grp,kl);
   if($('#find'))$('#find').oninput=e=>{const q=e.target.value.toLowerCase();document.querySelectorAll('#p-sheet .card').forEach(b=>b.style.display=(b.dataset.n||b.textContent).toLowerCase().includes(q)?'':'none');document.querySelectorAll('#p-sheet .group').forEach(g=>g.hidden=![...g.querySelectorAll('.card')].some(b=>b.style.display!='none'))};
 }
@@ -269,6 +289,7 @@ $('#dlg').onclick=e=>{pick(e);const vi=e.target.closest('[data-visit]');if(vi){$
 let shown; // what the pop-up is showing, so a swipe can move to its neighbour
 $('#main').onclick=e=>{
   const tw=e.target.closest('[data-term]');if(tw){look_up(tw.dataset.term);return}
+  const fo=e.target.closest('[data-foe]');if(fo){const f=foes(sheet)[fo.dataset.foe];return(terms?Promise.resolve():loadTerms()).then(()=>{was=shown=null;entry(foe_entry(f),f.name)})}
   const br=e.target.closest('[data-brush]');if(br){brush=localStorage.brush=br.dataset.brush;return vPeople()}
   const ar=e.target.closest('[data-art]');if(ar){art=localStorage.art=ar.dataset.art;return vPeople()}
   if(e.target.closest('[data-spot]'))return choose(S.book.id);
@@ -294,14 +315,15 @@ $('#main').onclick=e=>{
   else if(p)person(ppl.people[p.dataset.pp]);
 };
 /* names in any text: people, places, things, and words the glossary hasn't covered */
-let terms,rx;
+let terms,rx,things=[];
 const LINKED='.txt,.st p,.a,.pick';
 async function loadTerms(){
-  const [g,p]=await Promise.all([get('terms'),get('people')]);ppl=p;terms=new Map();
+  const [g,p]=await Promise.all([get('terms'),get('people')]);ppl=p;things=g.things;terms=new Map();
   const add=(n,v)=>{if(n.length<3||g.hero.includes(n.toLowerCase()))return;const l=terms.get(n)||[];if(!l.some(o=>o.x&&o.x==v.x))l.push(v);terms.set(n,l)};
   for(const x of p.people){if(x.aka.concat(x.name).some(n=>g.hero.includes(n.toLowerCase())))continue;[x.name,...x.aka].forEach(n=>add(n,{person:1,x}))}
   for(const x of g.things)for(const n of new Set([x.name,...x.aka]))for(const f of new Set([n,n[0].toUpperCase()+n.slice(1),n+'s',n[0].toUpperCase()+n.slice(1)+'s']))add(f,{x});
   if(sheet)[...sheet.skills].forEach((k,i)=>{if(k.name.includes(' '))add(k.name,{skill:i,x:k})});
+  if(sheet)for(const f of foes(sheet))if(f.name.includes(' '))add(f.name,foe_entry(f));
   g.names.forEach(n=>{if(!terms.has(n))add(n,{word:n})});
   const l=[...terms.keys()].sort((a,b)=>b.length-a.length).map(n=>n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'));
   rx=l.length?new RegExp(`(?<![\\p{L}\\d-])(?:${l.join('|')})(?![\\p{L}\\d-])`,'gu'):null;
@@ -326,7 +348,7 @@ function entry(o,n){
   if(o.skill!=null){const x=o.x,d=x.desc.at(-1);return open(head(x.name)+`<div class="lv">${x.lvl[0]>1?ord(x.lvl[0])+' tier, ':''}level ${x.lvl[1]}</div>${d?`<div class="txt">${stages(d.text)}</div>`:'<p class="hint">The book hasn’t read out a description of this skill yet.</p>'}`,x.slot,true)}
   if(o.word)return ask_here(o.word);
   const x=o.x,also=x.aka.filter(a=>a.toLowerCase()!=x.name.toLowerCase()&&a.toLowerCase()!=x.name.toLowerCase()+'s');
-  open(head(x.name)+`<p class="hint">${kinds[x.kind]||'Term'}${also.length?`, also ${esc(also.join(', '))}`:''}</p><div class="txt">${esc(x.bio)}</div><h2>Chapter by chapter</h2>${x.log.slice().reverse().map(l=>`<div class="st"><h3><small>${esc(at(l.at))}</small></h3><p>${esc(l.did)}</p></div>`).join('')}<div class="row"><button class="chip" data-ask="What is ${esc(x.name)}?">Ask about ${esc(x.name)}</button></div>`,'',true)}
+  open(head(x.name)+`<p class="hint">${kinds[x.kind]||'Term'}${also.length?`, also ${esc(also.join(', '))}`:''}</p>${x.bio?`<div class="txt">${esc(x.bio)}</div>`:'<p class="hint">No description of this yet.</p>'}${kills_of(x)}${x.log.length?'<h2>Chapter by chapter</h2>':''}${x.log.slice().reverse().map(l=>`<div class="st"><h3><small>${esc(at(l.at))}</small></h3><p>${esc(l.did)}</p></div>`).join('')}<div class="row"><button class="chip" data-ask="What is ${esc(x.name)}?">Ask about ${esc(x.name)}</button></div>`,'',true)}
 const quick={};
 async function ask_here(w){ // no entry yet: answer it right here
   open(head(w)+`<div class="txt wait" id="qa">Looking through what you’ve heard</div><div class="row"><button class="chip" data-ask="Who or what is ${esc(w)}?">Ask more about ${esc(w)}</button></div>`,'',true);
@@ -339,7 +361,7 @@ async function ask_here(w){ // no entry yet: answer it right here
     for(const p of (await r.text()).split('\n\n'))if(p.startsWith('data: ')){const d=JSON.parse(p.slice(6));if(d.error)throw Error(d.error);t+=d.t||(!t&&d.lines?said(d.lines)||'Nothing about this in what you’ve read.':'')}
     fin(quick[k]=t)}catch(e){put(e.message)}}
 function person(x,deeper){const row=l=>`<div class="st"><h3><small>${esc(at(l.at))}</small></h3><p>${esc(l.did)}</p></div>`,f=x.log.filter(l=>l.here).reverse(),o=x.log.filter(l=>!l.here).reverse();
-    open(head(x.name)+(x.aka.length?`<p class="hint">Also ${esc(x.aka.join(', '))}</p>`:'')+(art=='off'?'':x.growth?.length?grown(x):x.face?`<img class="big" src="/faces/${x.face}-${art}-${brush}.webp" alt="Portrait of ${esc(x.name)}" width="768" height="768">`:'')+`<div class="txt">${esc(x.bio)}</div>`+(f.length?`<h2>Chapter by chapter</h2>${f.map(row).join('')}`:'')+
+    open(head(x.name)+(x.aka.length?`<p class="hint">Also ${esc(x.aka.join(', '))}</p>`:'')+(art=='off'?'':x.growth?.length?grown(x):x.face?`<img class="big" src="/faces/${x.face}-${art}-${brush}.webp" alt="Portrait of ${esc(x.name)}" width="768" height="768">`:'')+`<div class="txt">${esc(x.bio)}</div>`+kills_of(x)+(f.length?`<h2>Chapter by chapter</h2>${f.map(row).join('')}`:'')+
      (o.length?`<details${f.length?'':' open'}><summary>Only mentioned (${o.length})</summary>${o.map(row).join('')}</details>`:'')+`<div class="row"><button class="chip" data-ask="Who is ${esc(x.name)}?">Ask about ${esc(x.name)}</button></div>`,'',deeper)}
 const go=q=>{show('ask');ask(q)};
 
