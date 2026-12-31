@@ -41,6 +41,7 @@ create table if not exists markdone(book text primary key, stamp text);
 create table if not exists place(book text primary key, done int, at int);
 create table if not exists wanted(book text primary key, at int);
 create table if not exists setting(k text primary key, v text);
+create table if not exists told(series text, skill text, json text, primary key(series, skill));
 create table if not exists rules(book text primary key, stamp text);
 create table if not exists login(id text primary key, how text, sub text, email text, made int, seen int);
 """

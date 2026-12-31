@@ -22,6 +22,7 @@
   },
   "history": "Stage",
   "forms": true,
+  "mottos": true,
   "not_titles": "Gate of |Core$",
   "same": [
     ["Demon Slayer", "Demon Slayer I"],

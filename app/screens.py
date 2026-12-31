@@ -312,4 +312,4 @@ def fold(events, cfg):
     return {"name": cfg["name"], "style": "screen", "classes": [classes[k] for k in sorted(classes)],
             "skills": sorted(skills.values(), key=lambda s: (s["slot"], rank(s))), "gone": gone,
             "stats": {k: forms[form][k] for k in cfg["stats"] if k in forms[form]} if form is not None else {}, "form": form or "", "facts": facts,
-            "groups": [[k, n] for k, n in cfg["groups"].items()], "history": cfg["history"], "points_since": 0, "kills": kills, "options": []}
+            "groups": [[k, n] for k, n in cfg["groups"].items()], "history": cfg["history"], "mottos": bool(cfg.get("mottos")), "points_since": 0, "kills": kills, "options": []}

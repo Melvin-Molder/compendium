@@ -19,7 +19,7 @@ ABS_KEY = os.environ.get("ABS_API_KEY", "")
 LOCAL = os.environ.get("LOCAL_MODEL", "qwen3.6:35b")
 MARGIN = 3.0          # seconds held back, covers rounding between audio files
 # engine answers questions, prep prepares books: "local", "claude", "other" or "none" (ai.py)
-DEFAULTS = {"engine": "", "prep": "", "claude_model": "claude-sonnet-5-6", "local_model": "", "other_url": "", "other_model": "", "earlier_read": False, "think": False,
+DEFAULTS = {"engine": "", "prep": "", "claude_model": "claude-sonnet-5-6", "local_model": "", "other_url": "", "other_model": "", "earlier_read": False, "think": False, "ai_skills": True,
             "next_when": "finish", "next_left": 20}
 # When the next book of a series is prepared: when it is started, when the one before it is finished, when next_left percent of that one is left, or only on request
 NEXT_WHEN = ("start", "finish", "left", "ask")
@@ -329,6 +329,23 @@ def get_sheet(v):
                 ev.append(([b["pos"], r["chap"], round(r["rel"])], r["kind"], json.loads(r["json"])))
     return {**sheet.fold(ev, v.book["series"]), "pron": sheet.SHE.get(v.book["series"], ("they", "them")), "face": next((x["growth"][-1]["file"] for n, x in faces(v).items() if n.split()[0].lower() == sheet.HERO[v.book["series"]][1].lower() and x["growth"]), None),
             "cover": f"/cover/{v.book['id']}" if cover(v.book["id"]) else None}
+
+
+def add_told(v, sh):
+    """What a skill does, put together by an AI from the story, for skills the book itself never explains (or only gives a motto, "mottos" in the series file).
+    A description from the book always wins. Every point has its place, so nothing shows that hasn't been read yet. Only for the page: answers don't use it."""
+    if not settings()["ai_skills"]:
+        return sh
+    rows = {r["skill"]: json.loads(r["json"]) for r in db().execute("select skill,json from told where series=?", (v.book["series"],))}
+    cut = {v.pos[b]: rel for b, rel in v.limits.items()}
+    for x in sh.get("skills", []):
+        d = rows.get(x["name"])
+        if not d or x["desc"] and not sh.get("mottos"):
+            continue
+        p = [q for q in d["points"] if q["upto"] <= cut.get(q["at"][0], -1)]
+        if p:       # the written summary uses all points, so before the last of them only the points themselves
+            x["told"] = {"text": d["text"] if len(p) == len(d["points"]) else " ".join(q["say"] for q in p), "points": [{k: q[k] for k in ("say", "at", "quote")} for q in p]}
+    return sh
 
 
 STOP = set("""a an and are as at be been but by did do does for from had has have he her hers him his how i if in into is it its me my of on or our she so
@@ -1307,7 +1324,7 @@ class H(BaseHTTPRequestHandler):
                                        "chapters": v.chapters(), "warning": v.warning, "sources": sources(), "sheet": v.book["series"] in sheet.HERO, "who": heroes(v),
                                        "prep": {**prep, "done": done, "total": tot, "asked": any(b["id"] == v.book["id"] for b in due(progress()[0]))}, **choices()})
             if u.path == "/api/sheet":
-                return self.send(200, get_sheet(v) if v.book["series"] in sheet.HERO else {})
+                return self.send(200, add_told(v, get_sheet(v)) if v.book["series"] in sheet.HERO else {})
             if u.path == "/api/people":
                 return self.send(200, people(v))
             if u.path == "/api/terms":
