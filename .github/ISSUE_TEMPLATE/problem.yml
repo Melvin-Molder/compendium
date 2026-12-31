@@ -1,0 +1,54 @@
+name: Something went wrong
+description: An error, a wrong sheet, a spoiler, or a setup step that didn't work
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for trying Compendium. Anyone can read what you write here, so please leave out **text from books**, **passwords and keys**, and **addresses of your own server**.
+  - type: dropdown
+    id: where
+    attributes:
+      label: What is it about?
+      options:
+        - Setting it up
+        - Adding or preparing a book
+        - The character sheet
+        - A spoiler from after my place
+        - People, story or answers
+        - The online demo
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: In your own words. For a wrong sheet, say which skill or number is wrong and what it should be. For a setup step, say which one. If this gives away the story, start with "Spoilers for ...".
+    validations:
+      required: true
+  - type: input
+    id: book
+    attributes:
+      label: Which book and chapter?
+      description: Skip this if it isn't about a book.
+      placeholder: The Night Baker, book 1, chapter 3
+  - type: input
+    id: setup
+    attributes:
+      label: What do you run it on?
+      description: The computer or server, how you installed it, and which AI you chose, if any. Skip this for the demo.
+      placeholder: Ubuntu with Docker, version 0.1.0-rc.1, local AI
+  - type: textarea
+    id: error
+    attributes:
+      label: The error, if you saw one
+      description: Copy the message here. Check it for book text, keys and addresses first.
+      render: text
+  - type: checkboxes
+    id: clean
+    attributes:
+      label: Before you send it
+      options:
+        - label: There is no book text, password, key or private address in this report or its pictures.
+          required: true

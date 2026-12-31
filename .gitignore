@@ -5,6 +5,7 @@
 !/README.md
 !/LICENSE
 !/SERIES.md
+!/.github/
 !/compose.example.yml
 !/app/
 /app/*

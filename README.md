@@ -21,7 +21,7 @@ It works with other books too. The character sheet is the only part made just fo
 
 It has two books: The Hound of the Baskervilles, and a short LitRPG story written for the demo. Change how far you are and see what appears and disappears. Your place and your questions stay in your own browser. The demo counts what is used, not who uses it: see its [privacy page](https://compendium-demo.pages.dev/privacy). There is no live AI in it: people, summaries and example answers were made beforehand by a local AI, and corrected where it was wrong.
 
-> This is an early test version, so things can still change. Problems and ideas are welcome under [Issues](https://github.com/Melvin-Molder/compendium/issues).
+> This is an early test version, so things can still change. Did [something go wrong](https://github.com/Melvin-Molder/compendium/issues/new?template=problem.yml)? Please tell me, also when a setup step isn't clear. Other ideas are welcome under [Issues](https://github.com/Melvin-Molder/compendium/issues).
 
 ## What it does
 
@@ -70,7 +70,7 @@ Partial sheets, for books that print less:
 | Threadbare | 1 | Jobs and skills with their levels | No attributes. A few gains are missing because the story never gives the number |
 | Dungeon Crawler Carl | 1–8 | Level, class, achievements, some skills | Stats are last printed early in book 3 |
 
-Is your series missing? You can usually add it with one small file and no programming. [SERIES.md](SERIES.md) explains how, and contributions are welcome. It does need a book that prints its numbers: series such as Cradle or Mother of Learning don't print enough for a sheet, but everything else works for them.
+Is your series missing? You can usually add it with one small file and no programming. [SERIES.md](SERIES.md) explains how, and contributions are welcome. You can also [request it](https://github.com/Melvin-Molder/compendium/issues/new?template=series.yml). It does need a book that prints its numbers: series such as Cradle or Mother of Learning don't print enough for a sheet, but everything else works for them.
 
 ## Supported AI
 

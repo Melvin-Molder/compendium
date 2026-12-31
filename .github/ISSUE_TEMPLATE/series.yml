@@ -1,0 +1,62 @@
+name: Request a series
+description: Ask for a character sheet for a LitRPG series
+labels: [enhancement]
+title: "Series: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        First see if it's already in the [list of supported books](https://github.com/Melvin-Molder/compendium#supported-books). People, story and questions work for any book, so this is only about the character sheet.
+
+        If you'd like to make it yourself, [SERIES.md](https://github.com/Melvin-Molder/compendium/blob/main/SERIES.md) explains how. It takes one small file and no programming.
+  - type: input
+    id: series
+    attributes:
+      label: Series and author
+    validations:
+      required: true
+  - type: input
+    id: hero
+    attributes:
+      label: Whose sheet should it be?
+      description: The main character's name, as the book mostly uses it.
+    validations:
+      required: true
+  - type: dropdown
+    id: numbers
+    attributes:
+      label: Does the book print levels, skills or stats?
+      description: A sheet can only show what the book itself prints.
+      options:
+        - Yes, often
+        - Yes, now and then
+        - Hardly ever
+        - I'm not sure
+    validations:
+      required: true
+  - type: textarea
+    id: looks
+    attributes:
+      label: What do those messages look like?
+      description: Make up an example with the same shape, with other names and numbers. Please don't copy lines from the book.
+      placeholder: |
+        Your Baking skill is now level 4!
+        [Baker - Level 3]
+  - type: dropdown
+    id: help
+    attributes:
+      label: Could you help test it?
+      description: I can only test series I own. Testing means trying the sheet on your own copy of the books.
+      options:
+        - Yes, I have the books as EPUB
+        - Yes, I'd like to make the file myself
+        - "No"
+    validations:
+      required: true
+  - type: checkboxes
+    id: clean
+    attributes:
+      label: Before you send it
+      options:
+        - label: There is no text copied from a book in this request, and no link to a copy of one.
+          required: true
