@@ -156,6 +156,14 @@ def parse(paras, cfg):
         m = re.match(r"([A-Z][A-Za-z’ -]{3,40}): ([A-Z][^“”]{40,})$", t)
         if m and not re.search(r"\b(?:I|I’m|my)\b", m[2]):
             add(i, "text", name=m[1], text=m[2])
+            continue
+        m = re.match(r"([A-Z][A-Za-z’ -]{3,40}?) [-–] ([a-zA-Z][^“”]*\bthe user\b.*)$", t)
+        if m:
+            add(i, "text", name=m[1], text=m[2][:1].upper() + m[2][1:])
+            continue
+        m = re.match(r"(?:You have acquired )?\[?([A-Z][A-Za-z’ -]{3,40}?)\]?( \(Construct\))?$", t, re.I if "onstruct)" in t else 0)
+        if m and i + 1 < len(T) and len(T[i + 1]) > 60 and re.match(r"[A-Z]", T[i + 1]) and "“" not in T[i + 1] and re.search(r"\bthe user\b|\buser’s\b", T[i + 1]):
+            add(i + 1, "text", name=m[1], text=T[i + 1])
     return ev
 
 
