@@ -8,6 +8,11 @@ NAME = r"([A-Z][^\n–:“”‘]*?)"
 WORDS = {w: i for i, w in enumerate("zero one two three four five six seven eight nine ten".split())}
 STATS = ["Vitality", "Endurance", "Strength", "Dexterity", "Intelligence", "Wisdom"]
 POOLS = ["Health", "Stamina", "Mana"]
+STAGE = re.compile(r"(\d)(?:st|nd|rd|th) stage:")
+# what a higher tier of a resistance does is often only told in the story, right after it went up
+TOLD = re.compile(r"\b((?:[A-Z]\w+ )+(?:Resistance|Tolerance))\b")
+EFFECT = re.compile(r"\b(?:now|lets?|allow(?:s|ed)?|upgrade)\b")
+GUESS = re.compile(r"\b(?:if|could|would|might|maybe|perhaps|wonder(?:ed)?)\b|\?", re.I)
 HERO = rules.Names({k: (v["hero"], v["first"]) for k, v in rules.ALL.items()})     # one file per series: app/series
 SHE = rules.Names({k: tuple(v.get("pronouns", ("they", "them"))) for k, v in rules.ALL.items()})
 
@@ -38,6 +43,7 @@ def parse(paras, series, pos=None):
     T = [p[3] for p in paras]
     near = [first in t for t in T]
     ev, ctx, own, in_sheet = [], None, True, -99
+    took = set()   # stage lines that already belong to a skill
 
     def add(i, kind, **d):
         ev.append((paras[i][0], paras[i][1], paras[i][2], kind, d))
@@ -96,6 +102,17 @@ def parse(paras, series, pos=None):
                 add(i + len(desc) if i + len(desc) < len(T) else i, "option", a=clean(m[1] or ""), b=clean(m[2]), text="\n".join(desc))
             continue
 
+        if STAGE.match(t) and i not in took and t[0] != "1":   # only the new stage, a line or two after the level-up
+            for u in reversed(T[max(0, i - 3):i]):
+                m = re.match(r"‘ding’ " + NAME + r" (?:has )?reache[sd] " + LVL, u)
+                if m and m[2] == t[0]:
+                    add(i, "desc", name=clean(m[1]), lvl=level(m[2], m[3]), type=None, text=t, category=None)
+                    break
+        if t[:1] not in "“‘[-" and TOLD.search(t):
+            for u in re.split(r"(?<=[.!?…]) +", t):
+                m = TOLD.search(u)
+                if m and EFFECT.search(u) and not GUESS.search(u):
+                    add(i, "told", name=clean(m[1]), text=u.strip())
         if "ding’" not in t:   # levels told in prose; fold() ignores names that aren't known skills
             for m in re.finditer(r"((?:[A-Z][\w’]+ (?:(?:of|and|the) )*)*[A-Z][\w’]+)(?: (?:had|has|skill|was|now|finally|risen|rose|reached|gone|up|increased|leveled|climbed|improved))* to (?:the )?" + LVL, t):
                 if not re.search(r"\b(if|until|before|want|need|could|would|get|bring)\b", t[max(0, m.start() - 40):m.start()]):
@@ -126,6 +143,7 @@ def parse(paras, series, pos=None):
                 add(i, "kill", name=clean(x[1]) if x else clean(m[2]), lvl=x[2] if x else None, group=m[1] != "You have", n=int(m[3] or 1))
         m = re.match(r"(?:(Active|Passive|Core)[^:–]*?(?::| –) )?" + NAME + r" ?– ?" + LVL + r"(?:$|:(.*)$)", t)
         if m and "ding’" not in t:
+            took |= {j for j in range(i + 1, min(i + 10, len(T))) if STAGE.match(T[j])}
             describe(T, i, clean(m[2]), level(m[3], m[4]), (m[5] or "").strip(), add, m[1])
     return ev
 
@@ -142,10 +160,30 @@ def describe(T, i, name, lv, rest, add, typ=None):
         if re.match(re.escape(name) + r" ?– ", u):
             continue
         out.append(u)
-    if rest and len(rest) > 15:
+    n = i + 1
+    while n < len(T) and STAGE.match(T[n]):
+        n += 1
+    if n > i + 1:   # general skills: one line per stage and no category under them
+        add(n - 1, "desc", name=name, lvl=lv, type=typ, text="\n".join(T[i + 1:n]), category=None)
+    elif rest and len(rest) > 15:
         add(i, "desc", name=name, lvl=lv, type=typ, text=rest, category=None)
     elif i + 1 < len(T) and re.match(r"[A-Z2-9]", T[i + 1]) and len(T[i + 1]) > 40 and re.search(r"\b[Yy]our?\b", T[i + 1]):
         add(i + 1, "desc", name=name, lvl=lv, type=typ, text=T[i + 1], category=None)
+
+
+def stages(s):
+    return {int(m[1]) for x in s["desc"][-1:] for m in re.finditer(r"^" + STAGE.pattern, x["text"], re.M)}
+
+
+def whole(s, text):
+    """A text that is only about a later stage is put under the ones before it."""
+    m = STAGE.match(text)
+    if not m or m[1] == "1" or not s["desc"]:
+        return text
+    old = [x for x in s["desc"][-1]["text"].split("\n") if not (STAGE.match(x) and STAGE.match(x)[1] >= m[1])]
+    if old and not STAGE.match(old[0]):
+        old[0] = "1st stage: " + old[0]
+    return "\n".join(old + [text])
 
 
 def fold(events, series):
@@ -230,8 +268,16 @@ def fold(events, series):
                 continue
             if d["type"]:
                 s["type"] = d["type"]
+            d = {**d, "text": whole(s, d["text"])}
             if not s["desc"] or s["desc"][-1]["text"] != d["text"]:
                 s["desc"].append({"at": w, **d})
+        elif kind == "told":
+            s = skills.get(key(d["name"]))
+            up = next((x[0] for o, x in zip(s["history"], s["history"][1:]) if o[1][0] < x[1][0] == s["lvl"][0]), None) if s else None
+            if up and up[0] == w[0] and 0 <= w[2] - up[2] < 900 and s["lvl"][0] not in stages(s):
+                n = s["lvl"][0]
+                s["desc"].append({"at": w, "lvl": s["lvl"], "type": None, "category": None, "told": n,
+                                  "text": whole(s, f"{n}{ {2: 'nd', 3: 'rd'}.get(n, 'th')} stage: {d['text']}")})
         elif kind == "stat":
             v = stats.setdefault(d["name"], {"value": 0, "history": []})
             if v["value"] != d["value"]:

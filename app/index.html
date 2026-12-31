@@ -114,6 +114,7 @@ dialog::backdrop{background:#0009}
 .nums [data-pool] b{color:var(--c)}[data-pool=Health]{--c:var(--c2)}[data-pool=Stamina]{--c:#d9c27a}[data-pool=Mana]{--c:var(--c1)}
 .group{margin-top:22px;scroll-margin-top:120px}.group:first-of-type{margin-top:0}.group>h2{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 8px;font:1.125rem/1.3 var(--book);color:var(--c)}.group>h2 button{font:.875rem var(--sans);color:var(--dim);min-height:40px;white-space:nowrap;text-decoration:underline;text-underline-offset:3px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.hint+.two{margin-top:8px}.two+.hint{margin-top:16px}@media(min-width:700px){.two{grid-template-columns:repeat(4,1fr)}}
+.card.line{flex-direction:row;justify-content:space-between;align-items:center;gap:8px;min-height:44px;padding:8px 12px}.card.line b{font-size:1.125rem;color:var(--c);font-variant-numeric:tabular-nums}.group.tier{margin-top:0}.tier+.tier{margin-top:16px}
 .card{display:flex;flex-direction:column;justify-content:flex-start;background:var(--panel);border-radius:10px;padding:9px 12px 11px;min-height:76px;min-width:0}.card em{font-style:normal;display:flex;justify-content:space-between;align-items:baseline;gap:6px}.card em b{font-size:1.75rem;line-height:1.2;color:var(--c);font-variant-numeric:tabular-nums}.card em small{color:var(--dim);font-size:.8125rem}.card em .rar{color:var(--c);font-weight:600}.card>span{display:block;line-height:1.25}
 </style>
 </head>
@@ -234,9 +235,13 @@ function layout(s,st,grp,kills){
   const count=k=>`<small>${k}</small>`,sorts=[['stats','Stats'],['skills','Skills',s.skills.length-(s.style?grp(0).length:0)],...(s.style&&(!s.groups||grp(0).length)?[['gen',s.titles||'Titles',grp(0).length]]:[]),...(s.groups&&!kills?[]:[['kills','Kills',s.kills.reduce((a,x)=>a+x.n,0)]])];
   if(!sorts.some(x=>x[0]==sec))sec='stats';
   const group=(slot,name,more)=>grp(slot).length?`<section class="group" data-slot="${slot}"><h2>${esc(name)}${more||''}</h2>${both(slot)}</section>`:'';
+  // skills of no class: the few that are used first, then the many resistances as a short list, highest tier and level first
+  const general=()=>{const res=grp(0).filter(k=>/ (Resistance|Tolerance)$/.test(k.name)).sort((a,b)=>b.lvl[0]-a.lvl[0]||b.lvl[1]-a.lvl[1]||a.name.localeCompare(b.name)),rest=grp(0).filter(k=>!res.includes(k));
+    const line=k=>`<button class="card line" data-sk="${ix(k)}" data-n="${esc(k.name)}" aria-label="${esc(k.name)}, level ${k.lvl[1]}, ${ord(k.lvl[0])} tier"><span>${esc(k.name.replace(/ Resistance$/,''))}${isNew(k)}</span><b>${k.lvl[1]}</b></button>`;
+    return(rest.length?`<section class="group" data-slot="0"><h2>General</h2><div class="two">${rest.map(card).join('')}</div></section>`:'')+(res.length?`<section class="group"><h2>Resistances</h2>${[...new Set(res.map(k=>k.lvl[0]))].map(n=>`<div class="group tier"><p class="hint">${ord(n)} tier</p><div class="two">${res.filter(k=>k.lvl[0]==n).map(line).join('')}</div></div>`).join('')}</section>`:'')};
   const find='<input class="find" id="find" placeholder="Filter" aria-label="Filter this list" style="margin:0 0 14px">';
   const body={stats:()=>nums+facts,kills:()=>kills,gen:()=>(grp(0).length>12?find:'')+`<div class="two">${grp(0).map(card).join('')}</div>`,
-    skills:()=>find+(s.groups?s.groups.map(([k,n])=>group(k,n)).join(''):s.classes.map((c,i)=>group(c.slot,c.name,`<button data-cl="${i}">Level history</button>`)).join('')+(s.style?'':group(0,'General')))};
+    skills:()=>find+(s.groups?s.groups.map(([k,n])=>group(k,n)).join(''):s.classes.map((c,i)=>group(c.slot,c.name,`<button data-cl="${i}">Level history</button>`)).join('')+(s.style?'':general()))};
   return hero(s)+`<div class="levels">${s.classes.map((c,i)=>`<button data-slot="${c.slot}" ${s.groups?`data-cl="${i}"`:`data-go="${c.slot}"`}><b>${c.lvl}</b><span>${esc(c.name)}${c.label?`<small>${esc(c.label)}</small>`:''}</span></button>`).join('')}</div>
    <div class="seg">${sorts.map(([k,l,m])=>`<button data-sec="${k}" aria-pressed="${sec==k}">${l}${m?count(m):''}</button>`).join('')}</div>${body[sec]()}`}
 
@@ -247,7 +252,7 @@ async function vSheet(){
   const grp=(slot,t)=>s.skills.filter(k=>(k.slot||0)==slot&&(!t||(k.type||'')==t));
   const kl=s.kills.filter(x=>x.lvl&&!x.lvl.includes('?')).map(x=>({...x,l:+x.lvl.replace(/,/g,'')})).sort((a,b)=>b.l-a.l).slice(0,8).map(x=>`<div class="kill"><div>${esc(x.name)}${x.group?` <span>with ${s.pron[1]==='him'?'his':s.pron[1]==='her'?'her':'their'} group</span>`:''}<br><span>${esc(at(x.at))}</span></div><b>${x.l}</b></div>`).join('');
   pane('sheet').innerHTML=layout(s,st,grp,kl);
-  if($('#find'))$('#find').oninput=e=>{const q=e.target.value.toLowerCase();document.querySelectorAll('#p-sheet .card').forEach(b=>b.style.display=b.textContent.toLowerCase().includes(q)?'':'none');document.querySelectorAll('#p-sheet .group').forEach(g=>g.hidden=![...g.querySelectorAll('.card')].some(b=>b.style.display!='none'))};
+  if($('#find'))$('#find').oninput=e=>{const q=e.target.value.toLowerCase();document.querySelectorAll('#p-sheet .card').forEach(b=>b.style.display=(b.dataset.n||b.textContent).toLowerCase().includes(q)?'':'none');document.querySelectorAll('#p-sheet .group').forEach(g=>g.hidden=![...g.querySelectorAll('.card')].some(b=>b.style.display!='none'))};
 }
 let trail=[]; // pop-ups under the current one
 const open=(h,slot,deeper)=>{const d=$('#dlg');
@@ -273,10 +278,10 @@ $('#main').onclick=e=>{
   const t=e.target,k=t.closest('[data-sk]'),c=t.closest('[data-cl]'),s=t.closest('[data-st]'),m=t.closest('[data-mode]'),a=t.closest('[data-ask]'),p=t.closest('[data-pp]'),z=t.closest('[data-cite]'),r=t.closest('[data-re]');shown=k||c||s||p;
   if(k){const x=sheet.skills[k.dataset.sk],d=x.desc.at(-1);
     open(head(x.name)+(sheet.style?`<div class="lv">${esc(x.rarity||x.type)}</div>`:`<div class="lv">${x.lvl[0]>1?ord(x.lvl[0])+' tier, ':''}level ${x.lvl[1]}</div>`)+
-     (d?`<div class="txt">${stages(d.text)}</div>`:'<p class="hint">The book hasn’t read out a description of this skill yet.</p>')+
+     (d?`<div class="txt">${stages(d.text)}</div>${d.told?`<p class="hint">The ${ord(d.told)} stage is in the story’s own words; the book didn’t read out a text for it.</p>`:x.lvl[0]>1&&!sheet.style&&!d.text.includes(ord(x.lvl[0])+' stage:')?`<p class="hint">The book hasn’t said yet what the ${ord(x.lvl[0])} stage does.</p>`:''}`:'<p class="hint">The book hasn’t read out a description of this skill yet.</p>')+
      (sheet.style?(x.levels?chart(x.history,v=>v,500,90,1):x.history.length>1?`<h2>${esc(sheet.history||'Rarity')}</h2><dl>${x.history.slice().reverse().map(([w,r])=>`<dt>${esc(r)}</dt><dd>${esc(full(w))}</dd>`).join('')}</dl>`:''):x.history.length>1?chart(x.history,steps,500,90,1):'')+
      `<dl><dt>Type</dt><dd>${esc(x.type||'General')}${d?.category?`, ${esc(d.category)}`:''}</dd><dt>${x.shown?'First shown':'Gained'}</dt><dd>${esc(full(x.gained))}</dd>${x.at&&!sheet.style?`<dt>Last level</dt><dd>${esc(full(x.at))}</dd>`:''}${x.was.length?`<dt>Was</dt><dd>${esc(x.was.join(' → '))}</dd>`:''}${d?`<dt>Text from</dt><dd>${esc(full(d.at))}</dd>`:''}</dl>`+
-     x.desc.slice(0,-1).reverse().map(o=>`<details><summary>Earlier version, ${esc(at(o.at))}</summary><div class="txt">${stages(o.text)}</div></details>`).join('')+
+     x.desc.slice(0,-1).filter(o=>!d.text.includes(o.text.replace(/^1st stage: */,''))).reverse().map(o=>`<details><summary>Earlier version, ${esc(at(o.at))}</summary><div class="txt">${stages(o.text)}</div></details>`).join('')+
      `<div class="row"><button class="chip" data-ask="How ${sheet.pron[0]=='they'?'have':'has'} ${sheet.pron[0]} used ${esc(x.name)} recently?">How ${sheet.pron[0]=='they'?'have':'has'} ${sheet.pron[0]} used it?</button></div>`,x.slot)}
   else if(c){const x=sheet.classes[c.dataset.cl],o=sheet.options.filter(o=>o.from==x.name||x.was.includes(o.from)).filter(o=>o.name!=x.name&&!x.was.includes(o.name));
     open(head(x.name)+`<div class="lv">Level ${x.lvl}</div><p class="gain">${gain(x)}</p><h2>Levels gained per chapter${S.multi?`, book ${S.book.pos}`:''}</h2>${bars([x],90,1)}${axis()}<p class="pick gain" id="pick" aria-live="polite">Tap a bar to see its chapter</p>${miles(x)}${x.text?`<h2>Description</h2><div class="txt">${esc(x.text)}</div>`:''}<dl>${x.was.length?`<dt>Was</dt><dd>${esc(x.was.join(' → '))}</dd>`:''}<dt>First shown</dt><dd>${esc(full(x.gained))}</dd><dt>Last level</dt><dd>${esc(full(x.at))}</dd></dl>`+
