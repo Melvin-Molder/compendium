@@ -237,6 +237,8 @@ class View:
         for ch in self.chapters():
             if ch["done"]:
                 for r in db().execute(f"select key,json from {table} where book=? and chap=?", (ch["book"], ch["c"])):
+                    if r["key"] in out and recap(ch["title"]):
+                        continue
                     b, old = json.loads(r["json"]), out.get(r["key"])
                     twins = [out.pop(k) for k in b.get("same", []) if k in out and k != r["key"]]    # turned out to be one person
                     b["log"] = sorted((l for o in [old, *twins] if o for l in o["log"]), key=lambda l: l["at"]) + [{"at": [ch["b"], ch["c"], round(ch["t0"])], "did": b.pop("did"), "here": b.pop("here")}]
@@ -249,6 +251,11 @@ class View:
     def stamp(self):
         exact = {b["id"] for b in self.series if b["source"] == "epub"}
         return (tuple((b, t if b in exact else int(t // 20)) for b, t in self.limits.items()), self.book["id"], int(self.cut // 20), db().execute("select count(*) from note").fetchone()[0])
+
+
+def recap(title):
+    """"The story so far", "Previously on ...": a short retelling of earlier books. It may bring in someone new, but it never changes what is known from the books themselves."""
+    return bool(re.match(r"\W*(?:\d+\W+)?(?:the )?(?:story so far|previously\b|recap\b)", title or "", re.I))
 
 
 def apply_edits(out, book, chap):
@@ -895,9 +902,11 @@ def bio_step(bs, done, version, wait=()):
 def profiles(b, chap):
     """Everyone known by the end of a chapter (all earlier books included), with the place each was last changed."""
     out = {}
-    for r in db().execute("""select c.book, c.idx, k.pos from chapter c join book k on k.id=c.book where k.series=? and (k.pos<? or (k.pos=? and c.idx<=?))
+    for r in db().execute("""select c.book, c.idx, c.title, k.pos from chapter c join book k on k.id=c.book where k.series=? and (k.pos<? or (k.pos=? and c.idx<=?))
             order by k.pos, c.idx""", (b["series"], b["pos"], b["pos"], chap)).fetchall():
         for x in db().execute("select key,json from bio where book=? and chap=?", (r["book"], r["idx"])).fetchall():
+            if x["key"] in out and recap(r["title"]):
+                continue
             out[x["key"]] = {**json.loads(x["json"]), "last": (r["pos"], r["idx"])}
             for k in out[x["key"]].get("same", []):
                 if k != x["key"]:
@@ -967,6 +976,10 @@ def write_bio(b, c):
     if chars:
         old = profiles(b, c["idx"] - 1)
         keys = list(old)
+        if recap(c["title"]):       # who is already known stays as they are
+            names = {n.lower() for o in old.values() for n in o["aka"]}
+            chars = [x for x in chars if x["name"].lower() not in names]
+    if chars:
         words = {w for x in chars for w in x["name"].lower().split()}
         known = "\n".join(f"{i}. {o['name']}" + (f" (also {', '.join(a for a in o['aka'] if a != o['name'])})" if len(o["aka"]) > 1 else "") + f": {o['who']}" +
                           (f" | {o['bio']}" if words & {w for a in o["aka"] for w in a.lower().split()} else "") for i, o in enumerate(old.values())) or "(nobody yet)"
@@ -985,6 +998,8 @@ def write_bio(b, c):
             k = keys[i] if isinstance(i, int) and 0 <= i < len(keys) else x["name"].lower()
             if not (isinstance(i, int) and 0 <= i < len(keys)) and k in old:
                 k += f" {b['pos']:g}.{c['idx']}"        # a different person with the same name
+            if k in old and recap(c["title"]):
+                continue
             aka = list(dict.fromkeys([x["name"], *src, *(x.get("aka") or []), *old.get(k, {}).get("aka", [])]))
             row = used.get(k)
             if row:
@@ -1037,9 +1052,10 @@ def write_things(b, c):
     txt = ingest.join([(r["para"], r["text"]) for r in db().execute("select para,text from sent where book=? and chap=? order by idx", (b["id"], c["idx"]))], 0, 1)
     low, old, rows = txt.lower(), {}, []
     if len(txt) > 300:
-        for r in db().execute("""select o.key, o.json from thing o join book k on k.id=o.book where k.series=? and (k.pos<? or (k.pos=? and o.chap<?))
+        for r in db().execute("""select o.key, o.json, h.title from thing o join book k on k.id=o.book left join chapter h on h.book=o.book and h.idx=o.chap where k.series=? and (k.pos<? or (k.pos=? and o.chap<?))
                 order by k.pos, o.chap""", (b["series"], b["pos"], b["pos"], c["idx"])):
-            old[r["key"]] = json.loads(r["json"])
+            if not (r["key"] in old and recap(r["title"])):
+                old[r["key"]] = json.loads(r["json"])
         keys = list(old)
         known = "\n".join(f"{i}. {o['name']}: {o['who']}" + (f" | {o['bio']}" if any(n.lower() in low for n in o["aka"]) else "") for i, o in enumerate(old.values())) or "(nothing yet)"
         ppl = ", ".join(x["name"] for x in json.loads(c["json"]).get("characters", []))
@@ -1053,7 +1069,7 @@ def write_things(b, c):
             is_old = isinstance(i, int) and 0 <= i < len(keys)
             k = keys[i] if is_old else x["name"].lower()
             aka = [n for n in dict.fromkeys([x["name"], *(x.get("aka") or [])]) if n.lower() in low and (n == x["name"] or n != n.lower() or " " in n)]
-            if not aka or k in used:        # never show a word the text doesn't contain
+            if not aka or k in used or k in old and recap(c["title"]):        # never show a word the text doesn't contain
                 continue
             before = old.get(k, {}).get("aka", [])
             used[k] = {"name": old[k]["name"] if k in old else aka[0], "aka": list(dict.fromkeys([*before, *aka]))[:8], "kind": x.get("kind") or "other", "who": x["who"], "bio": x["bio"], "did": x["here"], "here": True}
