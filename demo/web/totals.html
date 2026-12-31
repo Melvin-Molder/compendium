@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>Demo use</title>
+<style>body{font:1rem/1.5 system-ui,sans-serif;max-width:760px;margin:32px auto;padding:0 20px}table{border-collapse:collapse;width:100%}td,th{padding:5px 8px;border-bottom:1px solid #8884;text-align:right;font-variant-numeric:tabular-nums}td:first-child,th:first-child{text-align:left}</style></head>
+<body><h1>Demo use</h1><p id="p">Loading</p><table id="t"></table>
+<script>
+fetch('/api/totals',{cache:'no-store',headers:{Authorization:'Bearer '+location.hash.slice(1)}}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{const days=Object.keys(d).sort(),last=n=>days.filter(x=>x>new Date(Date.now()-n*864e5).toISOString().slice(0,10)),sum=(l,k)=>l.reduce((a,x)=>a+(+d[x][k]||0),0);
+  const names=[...new Set(days.flatMap(x=>Object.keys(d[x])))].sort(),cols=[['Last day',last(1)],['7 days',last(7)],['30 days',last(30)],['All',days]],row=(c,t)=>{const r=document.createElement('tr');for(const x of c){const e=document.createElement(t);e.textContent=x;r.append(e)}return r};
+  document.getElementById('p').textContent=days.length?`Totals since ${days[0]}. No visitors are recorded, only how often something was used.`:'Nothing counted yet.';
+  if(days.length)document.getElementById('t').append(row(['',...cols.map(c=>c[0])],'th'),...names.map(n=>row([n,...cols.map(c=>sum(c[1],n))],'td')))}).catch(()=>document.getElementById('p').textContent='This page needs its key: use the full link.');
+</script></body></html>

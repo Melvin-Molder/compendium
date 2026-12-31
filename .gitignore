@@ -40,12 +40,13 @@
 !/demo/make_book.py
 !/demo/start.json
 !/demo/examples.json
-!/demo/door.conf
-!/demo/compose.yml
-!/demo/lock.sh
-!/demo/compendium-demo-lock.service
 !/demo/series/
 !/demo/web/
+!/demo/cloud/
+/demo/cloud/*
+!/demo/cloud/*.js
+!/demo/cloud/*.py
+!/demo/cloud/*.toml
 !/tests/
 /tests/*
 !/tests/*.py

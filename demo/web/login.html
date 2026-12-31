@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="theme-color" content="#11161c"><title>Compendium demo</title><link rel="icon" href="/icon.svg">
+<style>body{font:1rem/1.5 system-ui,sans-serif;background:#11161c;color:#e8e6e1;margin:0;padding:12vh 20px}main{max-width:360px;margin:auto}h1{font:500 1.75rem/1.2 Georgia,serif;margin:0 0 8px}p{color:#9aa5af;margin:0 0 20px}a{color:#8fd0ea}label{display:block;margin:14px 0 4px}input{box-sizing:border-box;width:100%;font:inherit;padding:11px 12px;border:1px solid #39434d;border-radius:9px;background:#1b2229;color:inherit}button{font:inherit;margin-top:20px;width:100%;padding:12px;border:0;border-radius:9px;background:#8fd0ea;color:#11161c;font-weight:600}#e{color:#f0a08c;min-height:1.5em;margin:12px 0}</style></head>
+<body><main><h1>Compendium demo</h1><p>A spoiler-free companion for the book you're reading. The guest name and password are in the <a href="https://github.com/Melvin-Molder/compendium#try-the-demo">README on GitHub</a>.</p>
+<form id="f"><label for="n">Name</label><input id="n" autocomplete="username" autocapitalize="none" required><label for="p">Password</label><input id="p" type="password" autocomplete="current-password" required><button>Sign in</button><p id="e" role="alert"></p></form>
+<p>Please don't enter a password of your own. <a href="/privacy">Privacy</a></p></main>
+<script>
+const $=i=>document.getElementById(i);
+$('f').onsubmit=async e=>{e.preventDefault();$('e').textContent='';
+  try{const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:$('n').value,password:$('p').value})});
+    if(r.ok)location.href='/';else $('e').textContent=r.status==429?'Too many tries. Wait a minute.':(await r.json()).error}catch{$('e').textContent="The demo didn't answer. Try again in a moment."}};
+</script></body></html>

@@ -1,0 +1,6 @@
+#gear,#pa,#px,#eng,[data-think]{display:none!important}
+.demo{max-width:720px;margin:0 auto;padding:10px 16px 0;font-size:.875rem;line-height:1.45;color:var(--dim)}
+.demo p{margin:0 0 8px}.demo a{color:var(--ink)}
+.demo .books{display:flex;flex-wrap:wrap;gap:8px}
+.demo .books button{min-height:40px;padding:0 12px;border-radius:9px;background:var(--panel);color:var(--dim)}
+.demo .books button[aria-pressed=true]{background:var(--line);color:var(--ink)}

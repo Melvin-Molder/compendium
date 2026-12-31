@@ -1,0 +1,7 @@
+name = "compendium-demo"
+pages_build_output_dir = "site"
+compatibility_date = "2026-12-01"
+[[durable_objects.bindings]]
+name = "COUNTS"
+class_name = "Counts"
+script_name = "compendium-demo-counts"

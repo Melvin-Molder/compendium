@@ -1,0 +1,50 @@
+{
+ "series": "The Night Baker",
+ "hero": "Ann Lee",
+ "first": "Ann",
+ "pronouns": [
+  "she",
+  "her"
+ ],
+ "reader": "messages",
+ "rows": [
+  "Class"
+ ],
+ "stats": [
+  "Strength",
+  "Stamina",
+  "Focus",
+  "Charm"
+ ],
+ "groups": [
+  {
+   "id": "skill",
+   "name": "Skills",
+   "one": "Skill"
+  }
+ ],
+ "messages": [
+  {
+   "is": "row",
+   "row": "Class",
+   "line": "You are now a level {level} {name}!"
+  },
+  {
+   "is": "skill",
+   "group": "skill",
+   "line": [
+    "Your {name} skill is now level {level}!",
+    "You have learned {name}!"
+   ]
+  },
+  {
+   "is": "stat",
+   "line": "{stat}: {number}"
+  },
+  {
+   "is": "skill",
+   "group": "skill",
+   "line": "{name} (Level {level}): {text}"
+  }
+ ]
+}
