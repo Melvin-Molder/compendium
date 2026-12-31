@@ -299,6 +299,7 @@ def fold(events, cfg):
     for c in classes.values():
         c["lvl"], c["skills"] = c["lvl"] or 0, []
         c["text"] = next((x["text"] for x in reversed(told([key(c["name"])]))), "")
+        c["texts"] = {n: x[-1]["text"] for n in c["was"] if (x := told([key(n)]))}
         if not cfg.get("forms"):
             c["skills"] = [s["name"] for s in skills.values() if s["slot"] == 1]
     def rank(s):        # highest level first, or best grade and then furthest along; titles stay in the order they came

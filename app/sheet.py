@@ -89,7 +89,7 @@ def parse(paras, series, pos=None):
         if m:
             add(i, "evolve", a=clean(m[1]), b=clean(m[2]))
             continue
-        m = re.match(r"(?:‘ding’ )?Requirements met for [Cc]lass (?:evolution|acquisition): (?:(.+?) becomes )?([^–.]+)[–.] ?(.*)$", t)
+        m = re.match(r"(?:‘ding’ )?(?:Requirements met for [Cc]lass (?:evolution|acquisition)|You have met the requirements for a class change): (?:(.+?) becomes )?([^–.]+)[–.] ?(.*)$", t)
         if m:
             desc = [x for x in [m[3]] if x and not x.startswith("No current") and not x.startswith("Be aware")]
             for u in T[i + 1:i + 5]:
@@ -295,6 +295,7 @@ def fold(events, series):
     for c in classes.values():
         o = options.get(key(c["name"]))
         c["text"] = o["text"] if o else ""
+        c["texts"] = {n: options[key(n)]["text"] for n in c["was"] if key(n) in options}
         c["skills"] = [s["name"] for s in skills.values() if s["slot"] == c["slot"]]
     return {"name": HERO[series][0], "classes": [classes[k] for k in sorted(classes)],
             "skills": sorted(skills.values(), key=lambda s: (s["slot"] or 99, s["type"] or "", s["name"])),
