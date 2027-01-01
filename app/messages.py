@@ -238,6 +238,9 @@ def parse(paras, cfg, pos=None):
             if not m or not mine(i) or any(match(r["unless_before"], x) for x in T[max(0, i - 2):i]):
                 continue
             kind, d = told(r, values(m), cfg)
+            if kind == "stat" and r.get("one"):     # the story mentions a single number, now and then without what the hero wears
+                add(i, "number", {"stat": next(iter(d)), "value": next(iter(d.values())), "note": r.get("note", "")})
+                break
             if kind == "stat":      # the lines with stats that follow belong to it
                 j = i
                 while j + 1 < len(T) and match(r["line"], T[j + 1]):
@@ -258,7 +261,7 @@ def parse(paras, cfg, pos=None):
 
 def fold(events, cfg, ignored=None):
     """events: [(where, kind, data)] already cut at the listener's position. ignored: a list that gets what was left out, for try_series.py"""
-    rows, have, gone, stats, facts, texts = {}, {}, [], {}, {}, {}
+    rows, have, gone, stats, facts, texts, listed = {}, {}, [], {}, {}, {}, {}
     some = {s["group"] for s in cfg.get("sheet", {}).get("sections", {}).values() if isinstance(s, dict) and s.get("partial")}      # lists that don't name everything
     names = {key(n): key(g[0]) for g in cfg.get("same", []) for n in g}
     order, each, label = [x.lower() for x in cfg.get("order", [])], cfg.get("rows") == "each", {g["id"]: g for g in cfg.get("groups", [])}
@@ -340,6 +343,7 @@ def fold(events, cfg, ignored=None):
             facts.update({k: x[:1].upper() + x[1:] for k, x in d["facts"].items()})
             for k, n in d["stats"].items():
                 stat(stats, k, n, w)
+            listed.update(d["stats"])
             seen = set()
             for g, l in d["lists"].items():
                 for x in l:
@@ -349,12 +353,15 @@ def fold(events, cfg, ignored=None):
                 if k not in seen and s.get("group") in d["lists"] and s.get("group") not in some:
                     gone.append(have.pop(k))
         elif kind == "stats":
-            low = [k for k, n in d.items() if k in stats and n < stats[k]["value"]]
+            low = [k for k, n in d.items() if n < listed.get(k, 0)]
             if low:     # somebody else's
-                left(w, "stats: " + ", ".join(f"{k} {d[k]} after {stats[k]['value']}" for k in low))
+                left(w, "stats: " + ", ".join(f"{k} {d[k]} after {listed[k]}" for k in low))
                 continue
             for k, n in d.items():
                 stat(stats, k, n, w)
+            listed.update(d)
+        elif kind == "number":
+            stat(stats, d["stat"], d["value"], w, d["note"])
         elif kind == "row":
             row(w, d, False)
         elif kind == "skill":
@@ -406,8 +413,8 @@ def fold(events, cfg, ignored=None):
             "history": cfg.get("history", "Rank"), "titles": cfg.get("titles", "Titles"), "points_since": 0, "kills": [], "options": []}
 
 
-def stat(stats, k, n, w):
+def stat(stats, k, n, w, note=""):
     v = stats.setdefault(k, {"value": 0, "history": []})
-    if v["value"] != n or not v["history"]:
-        v["history"].append([w, n])
-    v["value"], v["at"] = n, w
+    if v["value"] != n or v.get("note", "") != note or not v["history"]:
+        v["history"].append([w, n, note] if note else [w, n])
+    v["value"], v["at"], v["note"] = n, w, note

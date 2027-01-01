@@ -33,6 +33,7 @@
   },
   "messages": [
     {"is": "stat", "line": ["{stat}: {number}", "{stat} {number}", "{stat}{number}"]},
+    {"is": "stat", "one": true, "anywhere": true, "line": ["I dropped {any} into {stat}, {any} bringing it to {number}{any}", "since my {stat} was {number}, not {any}"]},
     {"is": "skill", "group": "intrinsic", "line": ["Your {name} skill has increased to Level {level}", "Your {name} skill has increased to {level}", "Your {name} skill has increased from Level {was} to Level {level}", "Your {name} skill has advanced from Level {was} to Level {level}"]},
     {"is": "skill", "group": "intrinsic", "line": "Your {name} skill has increased from Level {was} to Level {level}! {any}"},
     {"is": "skill", "group": "intrinsic", "line": ["You have been granted the intrinsic skill “{name}”", "You have acquired the {name} intrinsic skill"]},

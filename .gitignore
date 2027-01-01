@@ -17,6 +17,7 @@
 !/app/login.html
 !/app/quotes.py
 !/app/tidy.py
+!/app/told.py
 !/app/trial.py
 !/app/timeline.py
 !/app/gemini.py

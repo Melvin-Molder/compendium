@@ -60,6 +60,8 @@ What a message `is`:
 - `stat`: a block of stats. It counts only when it is complete and none goes down, so that other people's stay out.
 - `fact`, `text` (a description), `lost`, `rename` (`{old}` and `{name}`).
 
+When a stat only comes up in a sentence, give its message `one: true` and `anywhere: true`, and a `note` such as `without gear` when that number leaves something out. Match the exact wording, because other people's stats are mentioned the same way.
+
 Also possible: `books: [1, 2]` (only these numbers), `anywhere: true` (part of a sentence), `unless_before` (not when one of the two lines before looks like this), and `text_max` with `text_until` or `text_keep` for a description on the lines after it.
 
 ## Whole sheets

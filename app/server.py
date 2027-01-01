@@ -6,9 +6,9 @@ import concurrent.futures, datetime, difflib, itertools, json, os, queue, re, sq
 from collections import Counter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-import ai, auth, epub, ingest, quotes, sheet, tidy, timeline, trial
+import ai, auth, epub, ingest, quotes, sheet, tidy, timeline, told, trial
 
-for m in (ai, auth, quotes, tidy, timeline, trial):
+for m in (ai, auth, quotes, tidy, timeline, told, trial):
     m.core = sys.modules[__name__]
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -105,6 +105,8 @@ def storyteller(p):
         frag = next(iter((loc.get("locations") or {}).get("fragments") or []), None)
         if not b or not frag or at <= (m.get("lastUpdate") or 0):
             continue
+        if m.get("isFinished") and (loc["locations"].get("totalProgression") or 0) >= 0.999:
+            continue        # marked as read to the end, with the sentence of an earlier place still in it
         r = db().execute("select t0 from mark where book=? and href=? and frag=?", (bid, urllib.parse.unquote(loc.get("href", "")).split("#")[0].rsplit("/", 1)[-1], frag)).fetchone()
         if r and not (m.get("isFinished") and r["t0"] > 0.95 * b["duration"]):
             out[bid] = {**m, "currentTime": r["t0"], "lastUpdate": at, "isFinished": False, "before": bool(m.get("isFinished"))}
@@ -1241,7 +1243,7 @@ def worker():
 def choices():
     """What the Settings page needs."""
     return {"settings": {**settings(), "has_key": bool(ai.key("claude")), "other_key": bool(ai.key("other"))}, "claude": ai.CLAUDE, "local": ai.local_models(),
-            "other": ai.other_models(), "ready": [e for e in ai.ENGINES if ai.ready(e)], "login": auth.state(), "ollama": ai.OLLAMA, "trials": trial.results()}
+            "other": ai.other_models(), "ready": [e for e in ai.ENGINES if ai.ready(e)], "login": auth.state(), "ollama": ai.OLLAMA, "trials": trial.results(), "told": told.state}
 
 
 class Server(ThreadingHTTPServer):
@@ -1530,6 +1532,7 @@ if __name__ == "__main__":
         sys.exit(f"Compendium can't write to its data folder. On the machine it runs on, in the folder with compose.yml: sudo chown -R {os.getuid()}:{os.getgid()} data")
     ingest.run(log=lambda m: print(m, flush=True))
     threading.Thread(target=worker, daemon=True).start()
+    threading.Thread(target=told.worker, daemon=True).start()
     import gemini
     gemini.start(sys.modules[__name__])
     auth.hello()

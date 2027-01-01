@@ -2,7 +2,7 @@
   "series": "Dungeon Crawler Carl",
   "hero": "Carl", "first": "Carl", "pronouns": ["he", "him"],
   "reader": "messages",
-  "about": "The books print few numbers: his level and class in the rankings, his stats now and then, and all of his achievements.",
+  "about": "The books print few numbers: his level and class in the rankings, his stats now and then, and all of his achievements. Full lists of stats stop after book 3; later a single number is mentioned here and there.",
   "rows": ["Class"], "no_name": "No class yet",
   "stats": {"Strength": [], "Intelligence": [], "Constitution": [], "Dexterity": [], "Charisma": []},
   "facts": ["Race"],
@@ -14,11 +14,16 @@
     {"is": "row", "row": "Class", "line": ["Level Up! You are now level {level}", "You are assigned the race of {any}. You are currently level {level}. {any}"]},
     {"is": "row", "row": "Class", "books": [6, 7, 8], "anywhere": true, "line": ["I hit level {level}, {any}", "I was now level {level} {any}", "I was only level {level}", "I had leveled {any} to level {level}—{any}", "I’d leveled up {any} to level {level}"]},
     {"is": "stat", "books": [1, 2, 3], "unless_before": "{any}Donut{any}", "line": ["{stat}: {number}", "{stat}: {any} = {number}", "{stat}: {any} = {number} +{any}", "{stat}: {number} +{any}"]},
+    {"is": "stat", "one": true, "anywhere": true, "books": [1], "line": ["to my {stat}, bringing the stat up to {number}{any}", "“My {stat} is {number}, and yours is {any}"]},
+    {"is": "stat", "one": true, "anywhere": true, "books": [2, 4, 5], "note": "without gear", "line": ["My {stat} without the gauntlet was now {number}{any}", "My unenhanced {stat} was {number}{any}", "bringing my {stat} to exactly {number}{any}"]},
+    {"is": "stat", "one": true, "anywhere": true, "books": [4, 5], "line": ["my {stat} currently sat at {number}{any}", "my {stat} clocked in at {number}{any}", "my {stat} sat at only {number}{any}", "My {stat} was at {number}, but {any}"]},
     {"is": "skill", "group": "skill", "line": ["You’ve gained a skill level! {name} level {level}", "Your {any} Skill has been increased by {number}! Your {name} Skill is now level {level}", "You are now Level {level} in the {name} skill", "Your {name} skill has risen to level {level}. {any}", "{name=Pugilism} level {level}", "{name=IED} skill level {level}", "Your {name=Mind Balance} is now level {level}", "Your {name} skill is now level {level}"]},
     {"is": "skill", "group": "title", "line": ["New Achievement! {name} (x{number})", "New Achievement! {name}", "New Achievement. {name}"], "text_max": 12, "text_until": "Reward: {any}"}
   ],
   "examples": [
     {"lines": ["You are assigned the race of Human. You are currently level 1. Good luck.", "New Achievement! Early Bird.", "You got up before noon.", "Reward: A worm.", "Strength: 6", "Intelligence: 3", "Constitution: 5", "Dexterity: 10 + 2 (Socks) = 12", "Charisma: 4", "7. Carl – Human – Night Baker – Level 12 – 100"],
-     "gives": {"levels": {"Night Baker": 12}, "stats": {"Strength": 6, "Intelligence": 3, "Constitution": 5, "Dexterity": 12, "Charisma": 4}, "skills": {"Early Bird": ""}}}
+     "gives": {"levels": {"Night Baker": 12}, "stats": {"Strength": 6, "Intelligence": 3, "Constitution": 5, "Dexterity": 12, "Charisma": 4}, "skills": {"Early Bird": ""}}},
+    {"lines": ["“My strength is nine, and yours is a joke,” I said.", "The socks gave +1 to my dexterity, bringing the stat up to 14. They itched."],
+     "gives": {"stats": {"Strength": 9, "Dexterity": 14}}}
   ]
 }
